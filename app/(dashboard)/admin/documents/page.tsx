@@ -24,6 +24,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TableRowSkeleton } from "@/components/ui/skeleton";
 import { formatDisplayDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 
 type DepartmentOption = { id: string; name: string };
 type PositionOption = { id: string; name: string; department: { id: string; name: string } };
