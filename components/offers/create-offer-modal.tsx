@@ -134,7 +134,7 @@ function OfferLetterPreview({ values }: { values: FormValues }) {
       <div className="border-t pt-3 mt-2 space-y-2">
         <p className="font-semibold">Acceptance of Offer</p>
         <p>
-          I, <strong>{fullName}</strong>, accept the offer of employment for the position of{" "}
+          I, <strong>{values.candidateFirst ? `${values.candidateFirst} ${values.candidateLast}`.trim() : "[Full Name]"}</strong>, accept the offer of employment for the position of{" "}
           <strong>{position}</strong>. I understand and agree to the terms and conditions outlined
           in this offer letter.
         </p>

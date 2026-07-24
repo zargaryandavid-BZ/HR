@@ -1,4 +1,5 @@
 import { getAppUrl } from "@/lib/app-url";
+import { buildBrandedEmailHtml } from "@/lib/email/template";
 
 export type SendEmailResult =
   | { ok: true }
@@ -104,14 +105,37 @@ export async function sendWelcomeEmail(
   tempPassword: string
 ): Promise<boolean> {
   const appUrl = getAppUrl();
-  return sendEmail(
-    email,
-    "Welcome to Bazaar Printing HR",
-    `<p>Hi ${name},</p>
-     <p>Your HR portal account has been created.</p>
-     <p><strong>Login URL:</strong> <a href="${appUrl}/login">${appUrl}/login</a></p>
-     <p><strong>Email:</strong> ${email}</p>
-     <p><strong>Temporary Password:</strong> ${tempPassword}</p>
-     <p>Please log in and change your password immediately.</p>`
-  );
+  const loginUrl = `${appUrl}/login`;
+
+  const html = buildBrandedEmailHtml({
+    preheader: "Your Bazaar Printing HR portal account is ready",
+    greeting: name,
+    bodyHtml: `
+      <p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#3f3f46;">
+        Your HR portal account has been created. Use the credentials below to sign in and set a new password.
+      </p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px;border:1px solid #e4e4e7;border-radius:8px;overflow:hidden;border-collapse:separate;">
+        <tr>
+          <td style="padding:12px 16px;background:#f8fafc;border-bottom:1px solid #e4e4e7;font-size:13px;font-weight:600;color:#71717a;text-transform:uppercase;letter-spacing:0.05em;width:40%;">Login URL</td>
+          <td style="padding:12px 16px;border-bottom:1px solid #e4e4e7;font-size:14px;color:#18181b;">
+            <a href="${loginUrl}" style="color:#2563eb;text-decoration:underline;">${loginUrl}</a>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;background:#f8fafc;border-bottom:1px solid #e4e4e7;font-size:13px;font-weight:600;color:#71717a;text-transform:uppercase;letter-spacing:0.05em;">Email</td>
+          <td style="padding:12px 16px;border-bottom:1px solid #e4e4e7;font-size:14px;color:#18181b;">${email}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;background:#f8fafc;font-size:13px;font-weight:600;color:#71717a;text-transform:uppercase;letter-spacing:0.05em;">Temporary Password</td>
+          <td style="padding:12px 16px;font-size:14px;font-family:monospace;letter-spacing:0.05em;color:#18181b;">${tempPassword}</td>
+        </tr>
+      </table>
+      <p style="margin:0;font-size:14px;color:#71717a;">Please log in and change your password immediately.</p>
+    `,
+    ctaLabel: "Log In Now",
+    ctaUrl: loginUrl,
+    footerNote: "This email was sent by Bazaar Printing HR. If you did not expect this, please contact your HR administrator.",
+  });
+
+  return sendEmail(email, "Welcome to Bazaar Printing HR", html);
 }
