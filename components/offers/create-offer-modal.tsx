@@ -76,10 +76,7 @@ function formatPreviewStartDate(dateStr: string): string {
 }
 
 function OfferLetterPreview({ values }: { values: FormValues }) {
-  const fullName =
-    values.candidateFirst || values.candidateLast
-      ? `${values.candidateFirst} ${values.candidateLast}`.trim()
-      : "Employee Name";
+  const firstName = values.candidateFirst || "[First Name]";
   const position = values.jobTitle || "POSITION";
   const startDate = formatPreviewStartDate(values.startDate);
   const compensation = formatPreviewCompensation(values);
@@ -88,7 +85,7 @@ function OfferLetterPreview({ values }: { values: FormValues }) {
   return (
     <div className="font-serif text-[13px] leading-relaxed text-slate-800 space-y-3 p-1">
       <p className="text-slate-500 text-xs">{today}</p>
-      <p>{fullName}</p>
+      <p>Dear {firstName},</p>
       <p>
         We are pleased to extend an offer of employment for the position of{" "}
         <strong>{position}</strong>. We were impressed with your skills and experience and are
