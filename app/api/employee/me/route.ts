@@ -67,11 +67,11 @@ export async function GET() {
         addressState: employee.addressState,
         addressZip: employee.addressZip,
         // Personal
-        birthdate: employee.birthdate?.toISOString() ?? null,
+        birthdate: employee.birthdate?.toISOString().slice(0, 10) ?? null,
         // Employment
         jobTitle: employee.jobTitle,
         employmentType: employee.employmentType,
-        startDate: employee.startDate?.toISOString() ?? null,
+        startDate: employee.startDate?.toISOString().slice(0, 10) ?? null,
         department: employee.department ? { name: employee.department.name } : null,
         position: employee.position ? { name: employee.position.name } : null,
         manager: employee.manager
@@ -83,7 +83,7 @@ export async function GET() {
         payFrequency: employee.payFrequency,
         isNonExempt: employee.isNonExempt,
         overtimeEligible: employee.overtimeEligible,
-        compensationEffectiveDate: employee.compensationEffectiveDate?.toISOString() ?? null,
+        compensationEffectiveDate: employee.compensationEffectiveDate?.toISOString().slice(0, 10) ?? null,
         // Emergency contact
         emergencyContactName: employee.emergencyContactName,
         emergencyContactRelation: employee.emergencyContactRelation,
