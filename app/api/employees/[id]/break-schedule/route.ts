@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { getEmployeeBreakSchedule } from "@/lib/breaks/service";
 
@@ -8,8 +9,11 @@ type RouteParams = { params: Promise<{ id: string }> };
 /** Return break entitlement for an employee on a given weekday */
 export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
-    await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
+    const session = await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
     const { id } = await params;
+    if (!(await canAccessEmployee(session, id))) {
+      return apiError("Forbidden", "Not authorized to view this employee", 403);
+    }
     const weekday = request.nextUrl.searchParams.get("weekday");
 
     const schedule = await getEmployeeBreakSchedule(id, weekday);

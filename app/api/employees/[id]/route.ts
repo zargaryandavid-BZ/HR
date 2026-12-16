@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { employeeFormPatchSchema } from "@/lib/validations";
@@ -25,6 +26,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
 
     const { id } = await params;
+    if (!(await canAccessEmployee(session, id))) {
+      return apiError("Forbidden", "Not authorized to view this employee", 403);
+    }
 
     const employee = await prisma.employee.findUnique({
       where: { id },

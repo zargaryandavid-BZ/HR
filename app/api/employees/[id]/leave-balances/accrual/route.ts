@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import {
@@ -15,8 +16,11 @@ type RouteParams = { params: Promise<{ id: string }> };
 /** Returns accrual detail for an employee's PTO and sick balances */
 export async function GET(_request: NextRequest, { params }: RouteParams) {
   try {
-    await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
+    const session = await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
     const { id: employeeId } = await params;
+    if (!(await canAccessEmployee(session, employeeId))) {
+      return apiError("Forbidden", "Not authorized to view this employee", 403);
+    }
     const year = new Date().getFullYear();
 
     const employee = await prisma.employee.findUnique({

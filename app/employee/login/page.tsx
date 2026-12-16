@@ -75,11 +75,15 @@ function EmployeeLoginForm() {
     }
 
     try {
-      await fetch("/api/employee/auth/send-otp", {
+      const res = await fetch("/api/employee/auth/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ employeeId: selected.id }),
       });
+      if (res.status === 429) {
+        const json = await res.json().catch(() => null);
+        setError(json?.message ?? "Too many codes requested. Please wait and try again.");
+      }
       setStep("otp");
       setResendCountdown(30);
       setDigits(Array(6).fill(""));
@@ -148,11 +152,15 @@ function EmployeeLoginForm() {
     setDigits(Array(6).fill(""));
     setLoading(true);
     try {
-      await fetch("/api/employee/auth/send-otp", {
+      const res = await fetch("/api/employee/auth/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ employeeId: selected.id }),
       });
+      if (res.status === 429) {
+        const json = await res.json().catch(() => null);
+        setError(json?.message ?? "Too many codes requested. Please wait and try again.");
+      }
       setResendCountdown(30);
       setTimeout(() => inputRefs.current[0]?.focus(), 100);
     } finally {

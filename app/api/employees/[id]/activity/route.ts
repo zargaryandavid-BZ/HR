@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -27,8 +28,11 @@ const ACTION_LABELS: Record<string, string> = {
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
-    await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
+    const session = await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
     const { id } = await params;
+    if (!(await canAccessEmployee(session, id))) {
+      return apiError("Forbidden", "Not authorized to view this employee", 403);
+    }
 
     const url = new URL(req.url);
     const cursor = url.searchParams.get("cursor") ?? undefined;

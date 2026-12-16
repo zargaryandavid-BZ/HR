@@ -2,14 +2,16 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
+import { getSession, isManagerOrAbove } from "@/lib/auth";
 import { triggerAccrualForHoursWorked } from "@/lib/time/accrual-trigger";
 import { startOfDay, endOfDay } from "date-fns";
 
 /**
- * Public kiosk clock endpoint — no admin auth required.
- * The kiosk tablet is physically located in the office so no geofencing
- * is needed here. Geolocation checks apply only to the employee portal.
- * Excluded from middleware auth via the `api/kiosk` matcher bypass.
+ * Kiosk clock endpoint used by the office Clock Station.
+ * The Clock Station is opened from the HR app, so the request carries the
+ * signed-in manager/HR session; without it, anyone on the internet could
+ * clock employees in or out by guessing 6-digit employee numbers.
+ * No geofencing here — geolocation checks apply only to the employee portal.
  */
 
 const schema = z.object({
@@ -21,6 +23,15 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSession();
+    if (!session || !isManagerOrAbove(session.role)) {
+      return apiError(
+        "Unauthorized",
+        "Clock Station is signed out. A manager must sign in to the HR app and reopen it.",
+        401
+      );
+    }
+
     const body = await req.json();
     const parsed = schema.safeParse(body);
     if (!parsed.success) {

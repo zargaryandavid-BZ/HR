@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
+import { employeeScopeFor } from "@/lib/manager-scope";
 
 /** Returns summary leave stats: pending, on leave today, approved this month, upcoming */
 export async function GET() {
@@ -13,10 +14,9 @@ export async function GET() {
     const in30Days = new Date(now);
     in30Days.setDate(in30Days.getDate() + 30);
 
-    const deptFilter =
-      session.role === "MANAGER" && session.employee?.departmentId
-        ? { employee: { departmentId: session.employee.departmentId } }
-        : {};
+    // Managers only see their own team (fails closed if they have none)
+    const employeeScope = employeeScopeFor(session);
+    const deptFilter = employeeScope ? { employee: employeeScope } : {};
 
     const [pendingCount, onLeaveTodayCount, approvedThisMonthCount, upcomingCount] =
       await Promise.all([

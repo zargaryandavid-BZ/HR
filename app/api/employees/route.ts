@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getSession, requireRole } from "@/lib/auth";
+import { employeeScopeFor } from "@/lib/manager-scope";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError, getPaginationParams } from "@/lib/api-response";
 import { employeeFormSchema } from "@/lib/validations";
@@ -31,7 +32,10 @@ export async function GET(request: NextRequest) {
     const departmentId = searchParams.get("departmentId") ?? undefined;
     const status = searchParams.get("status") ?? undefined;
 
-    const where = buildEmployeeWhereClause({ search, departmentId, status });
+    const filters = buildEmployeeWhereClause({ search, departmentId, status });
+    // Managers only see their own team (fails closed if they have none)
+    const employeeScope = employeeScopeFor(session);
+    const where = employeeScope ? { AND: [filters, employeeScope] } : filters;
 
     const [employees, total, allFilteredEmployees] = await Promise.all([
       prisma.employee.findMany({

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { format } from "date-fns";
 import { formatDisplayDate } from "@/lib/dates";
 import { getSession } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 
@@ -18,6 +19,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
 
     const { id: employeeId } = await params;
+    if (!(await canAccessEmployee(session, employeeId))) {
+      return apiError("Forbidden", "Not authorized to view this employee", 403);
+    }
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },

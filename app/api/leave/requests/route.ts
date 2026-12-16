@@ -2,6 +2,7 @@ import { parseFormDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError, getPaginationParams } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
+import { employeeScopeFor } from "@/lib/manager-scope";
 import { logLeaveAudit, notifyLeaveStatusChange } from "@/lib/leave/service";
 import { resolveLeaveRequestDuration } from "@/lib/leave/resolve-request-duration";
 import { applyLeaveUsageToBalance } from "@/lib/leave/balance-usage";
@@ -45,15 +46,15 @@ export async function GET(req: Request) {
       dateFilter = { gte: new Date(now.getFullYear(), 0, 1) };
     }
 
+    const employeeScope = employeeScopeFor(session);
     const where = {
       ...(status ? { status: status as never } : {}),
       ...(leaveTypeId ? { leaveTypeId } : {}),
       ...(dateFilter ? { createdAt: dateFilter } : {}),
       employee: {
         ...(departmentId ? { departmentId } : {}),
-        ...(session.role === "MANAGER" && session.employee?.departmentId
-          ? { departmentId: session.employee.departmentId }
-          : {}),
+        // Managers only see their own team (fails closed if they have none)
+        ...(employeeScope ? { AND: [employeeScope] } : {}),
         ...(search
           ? {
               OR: [

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { getSession } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 import { getOnboardingTasksForEmployee } from "@/lib/onboarding/tasks";
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -17,6 +18,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
 
     const { id: employeeId } = await params;
+    if (!(await canAccessEmployee(session, employeeId))) {
+      return apiError("Forbidden", "Not authorized to view this employee", 403);
+    }
 
     const data = await getOnboardingTasksForEmployee(employeeId, {
       excludeDocumentSign: false,

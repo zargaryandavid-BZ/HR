@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 
 /** Returns a single leave request with full details for the detail drawer */
 export async function GET(
@@ -9,7 +10,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    await requireRole(["SUPER_ADMIN", "HR_ADMIN", "MANAGER"]);
+    const session = await requireRole(["SUPER_ADMIN", "HR_ADMIN", "MANAGER"]);
 
     const leaveRequest = await prisma.leaveRequest.findUnique({
       where: { id },
@@ -29,6 +30,9 @@ export async function GET(
     });
 
     if (!leaveRequest) return apiError("Not found", "Leave request not found", 404);
+    if (!(await canAccessEmployee(session, leaveRequest.employeeId))) {
+      return apiError("Forbidden", "Not authorized to view this leave request", 403);
+    }
 
     const currentYear = leaveRequest.startDate.getFullYear();
     const balance = await prisma.leaveBalance.findUnique({

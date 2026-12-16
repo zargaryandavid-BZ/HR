@@ -5,10 +5,17 @@ import { NextRequest } from "next/server";
 export const EMPLOYEE_COOKIE = "employee_session";
 const EXPIRY_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
+/**
+ * Signing key for employee portal sessions. There is deliberately no fallback:
+ * a hard-coded default would let anyone who has read this source forge a
+ * session for any employee. Missing or weak config fails closed (no logins).
+ */
 function getSecret() {
-  return new TextEncoder().encode(
-    process.env.EMPLOYEE_SESSION_SECRET ?? "employee-portal-jwt-secret-change-in-prod"
-  );
+  const secret = process.env.EMPLOYEE_SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error("EMPLOYEE_SESSION_SECRET must be set to at least 32 characters");
+  }
+  return new TextEncoder().encode(secret);
 }
 
 export type EmployeeSessionPayload = {

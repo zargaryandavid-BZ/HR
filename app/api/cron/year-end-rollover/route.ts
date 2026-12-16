@@ -1,14 +1,12 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { runYearEndRollover } from "@/lib/yearEndRollover";
+import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 
 /** Cron endpoint to run year-end PTO rollover and sick leave logging */
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET;
-
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!isAuthorizedCronRequest(request)) {
       return apiError("Unauthorized", "Invalid cron secret", 401);
     }
 

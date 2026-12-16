@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/middleware";
 import { getEmployeeSessionFromRequest, signEmployeeToken, EMPLOYEE_COOKIE } from "@/lib/employee-session";
 
-const HR_PROTECTED_PREFIXES = ["/dashboard", "/admin", "/manager", "/notifications"];
+const HR_PROTECTED_PREFIXES = ["/dashboard", "/admin", "/manager", "/notifications", "/clock-station"];
 
 /** Middleware protecting authenticated routes and refreshing Supabase session */
 export async function middleware(request: NextRequest) {
@@ -126,8 +126,10 @@ async function handleImpersonation(request: NextRequest, token: string): Promise
 }
 
 export const config = {
-  // api/employee/auth (including validate-session) is excluded to prevent loops
+  // api/employee/auth (including validate-session) is excluded to prevent loops.
+  // api/kiosk is NOT excluded: running middleware keeps the Clock Station's
+  // staff session refreshed while the kiosk sits open all day.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/kiosk|kiosk|api/employee/auth|api/docs|api/admin/employee/impersonate/validate|candidate|api/candidate).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/employee/auth|api/docs|api/admin/employee/impersonate/validate|candidate|api/candidate).*)",
   ],
 };

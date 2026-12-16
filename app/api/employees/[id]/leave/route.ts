@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { canAccessEmployee } from "@/lib/manager-scope";
 import { toDateOnlyString } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
@@ -18,6 +19,9 @@ export async function GET(_req: Request, { params }: RouteParams) {
     }
 
     const { id } = await params;
+    if (!(await canAccessEmployee(session, id))) {
+      return apiError("Forbidden", "Not authorized to view this employee", 403);
+    }
     const currentYear = new Date().getFullYear();
 
     const employee = await prisma.employee.findUnique({ where: { id }, select: { id: true } });

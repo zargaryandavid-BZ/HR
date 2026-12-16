@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
+import { employeeScopeFor } from "@/lib/manager-scope";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 
@@ -21,7 +22,8 @@ const createEntrySchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
+    const session = await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
+    const employeeScope = employeeScopeFor(session);
     const { searchParams } = new URL(req.url);
     const range = searchParams.get("range") ?? "today";
     const from = searchParams.get("from");
@@ -45,7 +47,10 @@ export async function GET(req: NextRequest) {
     }
 
     const entries = await prisma.timeEntry.findMany({
-      where: { clockIn: { gte: start, lte: end } },
+      where: {
+        clockIn: { gte: start, lte: end },
+        ...(employeeScope ? { employee: employeeScope } : {}),
+      },
       include: {
         employee: {
           select: {
