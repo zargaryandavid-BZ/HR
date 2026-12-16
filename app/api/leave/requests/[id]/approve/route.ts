@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
 import { logLeaveAudit, notifyLeaveStatusChange, markLeaveApprovalNotificationsRead } from "@/lib/leave/service";
 import { z } from "zod";
@@ -85,7 +85,9 @@ export async function PATCH(
     ]);
 
     return Response.json(apiSuccess({ id }, "Leave request approved"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to approve leave request", 500);
   }
 }

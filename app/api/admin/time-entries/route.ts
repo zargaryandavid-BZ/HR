@@ -3,8 +3,16 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { employeeScopeFor } from "@/lib/manager-scope";
-import { apiSuccess, apiError } from "@/lib/api-response";
-import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
+import {
+  startOfCompanyDay,
+  endOfCompanyDay,
+  startOfCompanyWeek,
+  endOfCompanyWeek,
+  startOfCompanyMonth,
+  endOfCompanyMonth,
+  companyDateRange,
+} from "@/lib/time/company-time";
 
 const breakSchema = z.object({
   breakType: z.enum(["REST", "MEAL"]),
@@ -32,18 +40,21 @@ export async function GET(req: NextRequest) {
     const now = new Date();
     let start: Date, end: Date;
 
+    // Ranges follow the office calendar, not the server's UTC clock
+    const customRange = range === "custom" && from && to ? companyDateRange(from, to) : null;
     if (range === "week") {
-      start = startOfWeek(now);
-      end = endOfWeek(now);
+      start = startOfCompanyWeek(now);
+      end = endOfCompanyWeek(now);
     } else if (range === "month") {
-      start = startOfMonth(now);
-      end = endOfMonth(now);
-    } else if (range === "custom" && from && to) {
-      start = new Date(from);
-      end = new Date(to);
+      start = startOfCompanyMonth(now);
+      end = endOfCompanyMonth(now);
+    } else if (customRange) {
+      // Whole days inclusive (previously the "to" day was cut off at UTC midnight)
+      start = customRange.start;
+      end = customRange.end;
     } else {
-      start = startOfDay(now);
-      end = endOfDay(now);
+      start = startOfCompanyDay(now);
+      end = endOfCompanyDay(now);
     }
 
     const entries = await prisma.timeEntry.findMany({
@@ -67,7 +78,9 @@ export async function GET(req: NextRequest) {
     });
 
     return Response.json(apiSuccess(entries));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to fetch time entries", 500);
   }
 }
@@ -131,8 +144,8 @@ export async function POST(req: NextRequest) {
         ? "ON_BREAK"
         : "IN_PROGRESS";
 
-    const dayStart = startOfDay(clockIn);
-    const dayEnd = endOfDay(clockIn);
+    const dayStart = startOfCompanyDay(clockIn);
+    const dayEnd = endOfCompanyDay(clockIn);
 
     // Reject if any entry for this employee already exists on the same calendar day
     const existingToday = await prisma.timeEntry.findFirst({
@@ -192,6 +205,8 @@ export async function POST(req: NextRequest) {
     });
     return Response.json(apiSuccess(entry, "Entry added"));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const message = error instanceof Error ? error.message : "Failed to add entry";
     if (
       message.includes("Break in time") ||

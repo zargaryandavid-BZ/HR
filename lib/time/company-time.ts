@@ -1,0 +1,122 @@
+/**
+ * Company-timezone date boundaries for clock timestamps.
+ *
+ * Servers (Vercel) run in UTC, so date-fns helpers like startOfDay(new Date())
+ * return UTC midnight — 4–5 PM the previous day in Pacific time. Use these
+ * helpers whenever "today", "this week" or "this month" must match the office
+ * calendar. Date-only fields (birthdays, leave dates) do not need this.
+ */
+
+export const COMPANY_TIME_ZONE = process.env.COMPANY_TIME_ZONE || "America/Los_Angeles";
+
+type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
+
+const partsFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: COMPANY_TIME_ZONE,
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+/** Wall-clock parts of an instant in the company timezone */
+function zonedParts(date: Date): ZonedParts {
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(partsFormatter.formatToParts(date).find((p) => p.type === type)?.value);
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour: get("hour"),
+    minute: get("minute"),
+    second: get("second"),
+  };
+}
+
+/** Offset (ms) of the company timezone from UTC at a given instant */
+function offsetMs(date: Date): number {
+  const p = zonedParts(date);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUtc - (date.getTime() - date.getMilliseconds());
+}
+
+/** The instant at which the company-timezone wall clock reads the given time (DST-safe) */
+function zonedTimeToUtc(year: number, month: number, day: number): Date {
+  const guess = Date.UTC(year, month - 1, day); // Date.UTC normalises overflowing days/months
+  const first = guess - offsetMs(new Date(guess));
+  const second = guess - offsetMs(new Date(first));
+  return new Date(second);
+}
+
+/** Start of the company-timezone day containing `date` */
+export function startOfCompanyDay(date: Date = new Date()): Date {
+  const p = zonedParts(date);
+  return zonedTimeToUtc(p.year, p.month, p.day);
+}
+
+/** Last millisecond of the company-timezone day containing `date` */
+export function endOfCompanyDay(date: Date = new Date()): Date {
+  const p = zonedParts(date);
+  return new Date(zonedTimeToUtc(p.year, p.month, p.day + 1).getTime() - 1);
+}
+
+/** Start of the company-timezone week (weekStartsOn: 0 = Sunday, 1 = Monday) */
+export function startOfCompanyWeek(date: Date = new Date(), weekStartsOn: 0 | 1 = 0): Date {
+  const p = zonedParts(date);
+  const weekday = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+  const back = (weekday - weekStartsOn + 7) % 7;
+  return zonedTimeToUtc(p.year, p.month, p.day - back);
+}
+
+/** Last millisecond of the company-timezone week */
+export function endOfCompanyWeek(date: Date = new Date(), weekStartsOn: 0 | 1 = 0): Date {
+  const start = zonedParts(startOfCompanyWeek(date, weekStartsOn));
+  return new Date(zonedTimeToUtc(start.year, start.month, start.day + 7).getTime() - 1);
+}
+
+/** Start of the company-timezone month */
+export function startOfCompanyMonth(date: Date = new Date()): Date {
+  const p = zonedParts(date);
+  return zonedTimeToUtc(p.year, p.month, 1);
+}
+
+/** Last millisecond of the company-timezone month */
+export function endOfCompanyMonth(date: Date = new Date()): Date {
+  const p = zonedParts(date);
+  return new Date(zonedTimeToUtc(p.year, p.month + 1, 1).getTime() - 1);
+}
+
+/**
+ * Inclusive range for "YYYY-MM-DD" date-picker values, covering the whole of both
+ * days in the company timezone. Returns null for malformed input.
+ */
+export function companyDateRange(from: string, to: string): { start: Date; end: Date } | null {
+  const re = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const a = re.exec(from);
+  const b = re.exec(to);
+  if (!a || !b) return null;
+  const start = zonedTimeToUtc(Number(a[1]), Number(a[2]), Number(a[3]));
+  const end = new Date(zonedTimeToUtc(Number(b[1]), Number(b[2]), Number(b[3]) + 1).getTime() - 1);
+  return { start, end };
+}
+
+const timeFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: COMPANY_TIME_ZONE,
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/** "yyyy-MM-dd" for an instant, in the company timezone */
+export function formatCompanyDate(date: Date): string {
+  const p = zonedParts(date);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
+
+/** "h:mm AM/PM" for an instant, in the company timezone */
+export function formatCompanyTime(date: Date): string {
+  return timeFormatter.format(date);
+}

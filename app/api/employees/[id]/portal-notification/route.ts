@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { portalNotificationSchema } from "@/lib/validations";
 import { sendPortalReviewNotification } from "@/lib/notifications/send-portal-request";
 
@@ -37,6 +37,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       apiSuccess(result, `Notification sent to ${result.employeeName} (${channelLabels})`)
     );
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const message = error instanceof Error ? error.message : "Failed to send notification";
     if (message === "Employee not found") {
       return apiError("Not found", message, 404);

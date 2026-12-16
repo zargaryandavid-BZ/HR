@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { companySettingsPatchSchema } from "@/lib/validations";
 
 /** Get company settings (creates default row if missing) */
@@ -16,7 +16,9 @@ export async function GET() {
     }
 
     return Response.json(apiSuccess(settings));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }
@@ -43,7 +45,9 @@ export async function PATCH(request: NextRequest) {
     });
 
     return Response.json(apiSuccess(settings, "Settings updated"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to update settings", 500);
   }
 }

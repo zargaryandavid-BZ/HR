@@ -101,6 +101,32 @@ export async function initiateOffboarding(
   return { instanceId: instance.id, docsAssigned };
 }
 
+/**
+ * Undo offboarding when an employee is reactivated. Unfinished documents are
+ * pulled back from the employee portal; completed ones are kept as records.
+ */
+export async function cancelOffboarding(
+  employeeId: string,
+  tx: Prisma.TransactionClient = prisma
+): Promise<void> {
+  await tx.offboardingInstance.updateMany({
+    where: { employeeId, status: "IN_PROGRESS" },
+    data: { status: "CANCELLED" },
+  });
+
+  await tx.documentAssignment.updateMany({
+    where: {
+      employeeId,
+      isOffboarding: true,
+      offboardingSentAt: { not: null },
+      signedAt: null,
+      acknowledgedAt: null,
+      hrApprovedAt: null,
+    },
+    data: { offboardingSentAt: null },
+  });
+}
+
 /** Ensure an offboarding instance exists before manual doc assignment */
 export async function ensureOffboardingInstance(
   employeeId: string,

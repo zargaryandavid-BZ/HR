@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { manualAdjustBalance } from "@/lib/accrual";
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -37,7 +37,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return Response.json(
       apiSuccess({ newBalanceHours: result.newBalance }, "Balance adjusted")
     );
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to adjust balance", 500);
   }
 }

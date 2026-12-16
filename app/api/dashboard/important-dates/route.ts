@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import {
   clampImportantDatesDays,
   getAdminImportantDates,
@@ -19,7 +19,9 @@ export async function GET(request: NextRequest) {
     const items = await getAdminImportantDates(days);
 
     return Response.json(apiSuccess({ items, days }));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }

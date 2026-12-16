@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { convertOfferToEmployee } from "@/lib/offers/convert";
 
 const convertSchema = z.object({
@@ -41,6 +41,8 @@ export async function POST(
       { status: 201 }
     );
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return apiError(
         "Conversion failed",

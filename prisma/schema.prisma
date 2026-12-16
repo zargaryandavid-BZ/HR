@@ -438,6 +438,8 @@ model TimeEntry {
   clockIn        DateTime
   clockOut       DateTime?
   hoursWorked    Float?
+  /// Hours already credited to PTO/sick accrual; lets a resumed shift credit only new time
+  accruedHours   Float?
   status         TimeEntryStatus @default(IN_PROGRESS)
   clockInMethod  ClockMethod     @default(PORTAL)
   clockOutMethod ClockMethod?

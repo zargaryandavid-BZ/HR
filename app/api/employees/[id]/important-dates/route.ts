@@ -1,4 +1,4 @@
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
 import { canAccessEmployee } from "@/lib/manager-scope";
 import { getImportantDates } from "@/lib/leave/important-dates";
@@ -15,7 +15,9 @@ export async function GET(_req: Request, { params }: RouteParams) {
     }
     const dates = await getImportantDates(id);
     return Response.json(apiSuccess(dates));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to fetch important dates", 500);
   }
 }

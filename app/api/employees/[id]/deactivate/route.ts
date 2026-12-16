@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { initiateOffboarding } from "@/lib/offboarding/assignments";
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -33,7 +33,9 @@ export async function POST(_request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(employee, "Employee deactivated successfully"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to deactivate employee", 500);
   }
 }

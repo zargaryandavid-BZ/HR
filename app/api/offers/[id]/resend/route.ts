@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { sendOfferEmail } from "@/lib/offers/email";
 
 export async function POST(
@@ -47,6 +47,8 @@ export async function POST(
 
     return Response.json(apiSuccess(updated, "Offer resent"));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const msg = error instanceof Error ? error.message : "Failed";
     return apiError("Failed", msg, 500);
   }

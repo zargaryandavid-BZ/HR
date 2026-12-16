@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { randomUUID } from "crypto";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 
 /** Generate a one-time 5-minute impersonation token so HR Admin can open an employee's portal directly */
 export async function POST(request: NextRequest) {
@@ -54,7 +54,9 @@ export async function POST(request: NextRequest) {
     const url = `/employee/dashboard?impersonate=${token}`;
 
     return Response.json(apiSuccess({ token, url }, "Impersonation token created"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("SERVER_ERROR", "Failed to create impersonation token", 500);
   }
 }

@@ -1,6 +1,6 @@
 import { parseFormDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError, getPaginationParams } from "@/lib/api-response";
+import { apiSuccess, apiError, getPaginationParams, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { logLeaveAudit, notifyLeaveStatusChange } from "@/lib/leave/service";
@@ -148,7 +148,9 @@ export async function GET(req: Request) {
     });
 
     return Response.json(apiSuccess({ requests: data, total, page: skip / limit + 1, limit }));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to fetch leave requests", 500);
   }
 }
@@ -263,7 +265,9 @@ export async function POST(req: Request) {
     }
 
     return Response.json(apiSuccess({ id: request.id }, "Leave request created"), { status: 201 });
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to create leave request", 500);
   }
 }

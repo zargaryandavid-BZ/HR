@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError, getPaginationParams } from "@/lib/api-response";
+import { apiSuccess, apiError, getPaginationParams, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
 import { formatEmployeeName } from "@/lib/utils";
 
@@ -68,7 +68,9 @@ export async function GET(request: NextRequest) {
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
       })
     );
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to fetch notifications", 500);
   }
 }

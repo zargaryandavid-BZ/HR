@@ -2,13 +2,24 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getEmployeeSession } from "@/lib/employee-session";
 import { apiSuccess, apiError } from "@/lib/api-response";
-import { startOfDay, endOfDay } from "date-fns";
+import { startOfCompanyDay, endOfCompanyDay } from "@/lib/time/company-time";
 import { validateClockInLocation, extractClientIp } from "@/lib/geofencing";
+import { accruedHoursOnResume } from "@/lib/time/accrual-trigger";
+import { withClockLock } from "@/lib/time/clock-lock";
 
 export async function POST(req: NextRequest) {
   try {
     const session = await getEmployeeSession();
     if (!session) return apiError("Unauthorized", "Not authenticated", 401);
+
+    // Sessions last 30 days, so one can outlive the employee's deactivation
+    const employee = await prisma.employee.findUnique({
+      where: { id: session.employeeId },
+      select: { status: true },
+    });
+    if (employee?.status !== "ACTIVE") {
+      return apiError("Inactive", "Your employee account is no longer active", 403);
+    }
 
     // ── Location validation ───────────────────────────────────────────────
     let coords: { lat: number; lng: number; accuracy?: number } | undefined;
@@ -22,76 +33,80 @@ export async function POST(req: NextRequest) {
       return apiError("Location restricted", locationCheck.reason ?? "Clock-in not allowed from this location.", 403);
     }
 
-    const now = new Date();
+    // Serialize clock actions per employee (prevents duplicate shifts / double accrual)
+    return withClockLock(session.employeeId, async () => {
+      const now = new Date();
 
-    // 1. Already clocked in — reject
-    const openEntry = await prisma.timeEntry.findFirst({
-      where: {
-        employeeId: session.employeeId,
-        clockOut: null,
-        status: { in: ["IN_PROGRESS", "ON_BREAK"] },
-      },
-    });
-    if (openEntry) {
-      return apiError("Already clocked in", "You are already clocked in", 409);
-    }
-
-    // 2. Completed entry from today — re-open it, record gap as a REST break
-    const todayEntry = await prisma.timeEntry.findFirst({
-      where: {
-        employeeId: session.employeeId,
-        status: "COMPLETED",
-        clockIn: {
-          gte: startOfDay(now),
-          lte: endOfDay(now),
+      // 1. Already clocked in — reject
+      const openEntry = await prisma.timeEntry.findFirst({
+        where: {
+          employeeId: session.employeeId,
+          clockOut: null,
+          status: { in: ["IN_PROGRESS", "ON_BREAK"] },
         },
-      },
-      orderBy: { clockIn: "desc" },
-    });
+      });
+      if (openEntry) {
+        return apiError("Already clocked in", "You are already clocked in", 409);
+      }
 
-    if (todayEntry && todayEntry.clockOut) {
-      const gapMinutes = (now.getTime() - todayEntry.clockOut.getTime()) / 60000;
-
-      const updated = await prisma.$transaction(async (tx) => {
-        await tx.breakEntry.create({
-          data: {
-            timeEntryId: todayEntry.id,
-            breakType: "REST",
-            startedAt: todayEntry.clockOut!,
-            endedAt: now,
-            durationMin: gapMinutes,
+      // 2. Completed entry from today — re-open it, record gap as a REST break
+      const todayEntry = await prisma.timeEntry.findFirst({
+        where: {
+          employeeId: session.employeeId,
+          status: "COMPLETED",
+          clockIn: {
+            gte: startOfCompanyDay(now),
+            lte: endOfCompanyDay(now),
           },
-        });
-
-        return tx.timeEntry.update({
-          where: { id: todayEntry.id },
-          data: {
-            clockOut: null,
-            hoursWorked: null,
-            status: "IN_PROGRESS",
-          },
-        });
+        },
+        orderBy: { clockIn: "desc" },
       });
 
-      return Response.json(
-        apiSuccess(
-          { id: updated.id, clockIn: updated.clockIn, resumedShift: true },
-          "Shift resumed — break recorded automatically"
-        )
-      );
-    }
+      if (todayEntry && todayEntry.clockOut) {
+        const gapMinutes = (now.getTime() - todayEntry.clockOut.getTime()) / 60000;
 
-    // 3. No entry today — create fresh
-    const entry = await prisma.timeEntry.create({
-      data: {
-        employeeId: session.employeeId,
-        clockIn: now,
-        status: "IN_PROGRESS",
-        clockInMethod: "PORTAL",
-      },
+        const updated = await prisma.$transaction(async (tx) => {
+          await tx.breakEntry.create({
+            data: {
+              timeEntryId: todayEntry.id,
+              breakType: "REST",
+              startedAt: todayEntry.clockOut!,
+              endedAt: now,
+              durationMin: gapMinutes,
+            },
+          });
+
+          return tx.timeEntry.update({
+            where: { id: todayEntry.id },
+            data: {
+              clockOut: null,
+              hoursWorked: null,
+              accruedHours: accruedHoursOnResume(todayEntry),
+              status: "IN_PROGRESS",
+            },
+          });
+        });
+
+        return Response.json(
+          apiSuccess(
+            { id: updated.id, clockIn: updated.clockIn, resumedShift: true },
+            "Shift resumed — break recorded automatically"
+          )
+        );
+      }
+
+      // 3. No entry today — create fresh
+      const entry = await prisma.timeEntry.create({
+        data: {
+          employeeId: session.employeeId,
+          clockIn: now,
+          status: "IN_PROGRESS",
+          clockInMethod: "PORTAL",
+        },
+      });
+
+      return Response.json(apiSuccess({ id: entry.id, clockIn: entry.clockIn }, "Clocked in"));
     });
-
-    return Response.json(apiSuccess({ id: entry.id, clockIn: entry.clockIn }, "Clocked in"));
   } catch {
     return apiError("Server error", "Failed to clock in", 500);
   }

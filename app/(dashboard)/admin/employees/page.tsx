@@ -2,12 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Plus, Search } from "lucide-react";
 import { PageHeader, DataTable, EmptyState } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { TableRowSkeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -19,6 +29,7 @@ import {
 import { format } from "date-fns";
 import { formatDisplayDate } from "@/lib/dates";
 import { formatEmployeeName } from "@/lib/utils";
+import { useCurrentUser } from "@/lib/hooks/use-current-user";
 import { EmployeeClassificationBadge } from "@/components/shared/employee-classification-badge";
 
 type Employee = {
@@ -53,6 +64,11 @@ export default function EmployeesPage() {
   const [departmentId, setDepartmentId] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [statusTarget, setStatusTarget] = useState<Employee | null>(null);
+
+  const queryClient = useQueryClient();
+  const { role } = useCurrentUser();
+  const canChangeStatus = role === "HR_ADMIN" || role === "SUPER_ADMIN";
 
   const { data: departments } = useQuery({
     queryKey: ["departments"],
@@ -94,6 +110,36 @@ export default function EmployeesPage() {
   const pagination = data?.pagination;
   const summary = data?.summary;
   const hasActiveFilters = Boolean(search || departmentId || status);
+
+  const statusMutation = useMutation({
+    mutationFn: async (emp: Employee) => {
+      const action = emp.status === "ACTIVE" ? "deactivate" : "activate";
+      const res = await fetch(`/api/employees/${emp.id}/${action}`, { method: "POST" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.message ?? json?.error ?? `Failed to ${action} employee`);
+      }
+    },
+    onSuccess: async (_data, emp) => {
+      const name = formatEmployeeName(emp.firstName, emp.lastName, emp.preferredName);
+      toast.success(`${name} ${emp.status === "ACTIVE" ? "deactivated" : "activated"}`);
+      // With a status filter on, the row leaves the list; don't strand the user on an empty page
+      if (status && employees.length === 1 && page > 1) setPage(page - 1);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["employees"] }),
+        queryClient.invalidateQueries({ queryKey: ["employee", emp.id] }),
+      ]);
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to update employee status");
+    },
+    onSettled: () => setStatusTarget(null),
+  });
+
+  const isDeactivating = statusTarget?.status === "ACTIVE";
+  const statusTargetName = statusTarget
+    ? formatEmployeeName(statusTarget.firstName, statusTarget.lastName, statusTarget.preferredName)
+    : "";
 
   return (
     <div>
@@ -279,6 +325,14 @@ export default function EmployeesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {canChangeStatus && (
+                        <Switch
+                          checked={emp.status === "ACTIVE"}
+                          onCheckedChange={() => setStatusTarget(emp)}
+                          disabled={statusMutation.isPending}
+                          aria-label={`${formatEmployeeName(emp.firstName, emp.lastName, emp.preferredName)} active`}
+                        />
+                      )}
                       <EmployeeClassificationBadge isNonExempt={emp.isNonExempt ?? true} />
                       <Badge variant={emp.status === "ACTIVE" ? "success" : "secondary"}>
                         {emp.status}
@@ -322,6 +376,42 @@ export default function EmployeesPage() {
           )}
         </>
       )}
+
+      <Dialog
+        open={statusTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !statusMutation.isPending) setStatusTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {isDeactivating ? "Deactivate" : "Activate"} {statusTargetName}?
+            </DialogTitle>
+            <DialogDescription>
+              {isDeactivating
+                ? "They will no longer be able to sign in to the employee portal or use the clock-in kiosk, and offboarding will start. Their records are kept, and you can activate them again later."
+                : "They will be able to sign in to the employee portal and use the clock-in kiosk again. Any offboarding in progress will be cancelled."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={statusMutation.isPending}
+              onClick={() => setStatusTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={isDeactivating ? "destructive" : "default"}
+              disabled={statusMutation.isPending}
+              onClick={() => statusTarget && statusMutation.mutate(statusTarget)}
+            >
+              {statusMutation.isPending ? "Saving..." : isDeactivating ? "Deactivate" : "Activate"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

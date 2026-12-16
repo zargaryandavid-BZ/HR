@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { runAccrualForEmployee } from "@/lib/accrual/run-accrual";
 
 /** Process incremental accrual from approved time entries for one employee */
@@ -20,6 +20,8 @@ export async function POST(request: NextRequest) {
 
     return Response.json(apiSuccess(result, "Accrual processed"));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     if (error instanceof Error && error.message.includes("Forbidden")) {
       return apiError("Forbidden", "Not authorized", 403);
     }

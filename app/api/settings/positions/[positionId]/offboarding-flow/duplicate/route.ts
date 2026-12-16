@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { z } from "zod";
 
 type RouteParams = { params: Promise<{ positionId: string }> };
@@ -91,7 +91,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(template, "Automation duplicated"), { status: 201 });
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to duplicate automation", 500);
   }
 }

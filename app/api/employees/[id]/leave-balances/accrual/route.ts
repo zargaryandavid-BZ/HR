@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { canAccessEmployee } from "@/lib/manager-scope";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import {
   canUseLeave,
   daysUntilLeaveEligible,
@@ -97,7 +97,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         balances,
       })
     );
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to fetch accrual detail", 500);
   }
 }

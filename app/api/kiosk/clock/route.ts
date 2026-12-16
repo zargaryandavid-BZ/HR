@@ -3,8 +3,9 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { getSession, isManagerOrAbove } from "@/lib/auth";
-import { triggerAccrualForHoursWorked } from "@/lib/time/accrual-trigger";
-import { startOfDay, endOfDay } from "date-fns";
+import { withClockLock } from "@/lib/time/clock-lock";
+import { triggerAccrualForClockOut, accruedHoursOnResume } from "@/lib/time/accrual-trigger";
+import { startOfCompanyDay, endOfCompanyDay } from "@/lib/time/company-time";
 
 /**
  * Kiosk clock endpoint used by the office Clock Station.
@@ -48,160 +49,168 @@ export async function POST(req: NextRequest) {
     if (!emp) return apiError("Not found", "Employee ID not recognised", 404);
     if (emp.status !== "ACTIVE") return apiError("Inactive", "This employee account is no longer active", 403);
 
-    const employeeId = emp.id;
-    const employee = { firstName: emp.firstName, lastName: emp.lastName };
-    const now = new Date();
+    // Serialize clock actions per employee (prevents duplicate shifts / double accrual)
+    return withClockLock(emp.id, async () => {
+      const employeeId = emp.id;
+      const employee = { firstName: emp.firstName, lastName: emp.lastName };
+      const now = new Date();
 
-    const openEntry = await prisma.timeEntry.findFirst({
-      where: { employeeId, clockOut: null, status: { in: ["IN_PROGRESS", "ON_BREAK"] } },
-      include: { breaks: { orderBy: { startedAt: "desc" }, take: 1 } },
-    });
+      const openEntry = await prisma.timeEntry.findFirst({
+        where: { employeeId, clockOut: null, status: { in: ["IN_PROGRESS", "ON_BREAK"] } },
+        include: { breaks: { orderBy: { startedAt: "desc" }, take: 1 } },
+      });
 
-    // ── CLOCK OUT ──────────────────────────────────────────────────────
-    if (action === "CLOCK_OUT") {
-      if (!openEntry) return apiError("Not clocked in", "No active shift", 404);
+      // ── CLOCK OUT ──────────────────────────────────────────────────────
+      if (action === "CLOCK_OUT") {
+        if (!openEntry) return apiError("Not clocked in", "No active shift", 404);
 
-      const openBreak = openEntry.breaks[0];
-      if (openBreak && !openBreak.endedAt) {
-        const durationMin = (now.getTime() - openBreak.startedAt.getTime()) / 60000;
-        await prisma.breakEntry.update({
-          where: { id: openBreak.id },
-          data: { endedAt: now, durationMin },
+        const openBreak = openEntry.breaks[0];
+        if (openBreak && !openBreak.endedAt) {
+          const durationMin = (now.getTime() - openBreak.startedAt.getTime()) / 60000;
+          await prisma.breakEntry.update({
+            where: { id: openBreak.id },
+            data: { endedAt: now, durationMin },
+          });
+        }
+
+        const allBreaks = await prisma.breakEntry.findMany({ where: { timeEntryId: openEntry.id } });
+        const totalBreakMs = allBreaks.reduce((s, b) => {
+          if (!b.endedAt) return s;
+          return s + (b.durationMin ?? 0) * 60000;
+        }, 0);
+        const rawMs = now.getTime() - openEntry.clockIn.getTime();
+        const hoursWorked = Math.max(0, (rawMs - totalBreakMs) / 3_600_000);
+
+        await prisma.timeEntry.update({
+          where: { id: openEntry.id },
+          data: { clockOut: now, hoursWorked, accruedHours: hoursWorked, status: "COMPLETED", clockOutMethod: "KIOSK" },
         });
+        await triggerAccrualForClockOut(employeeId, hoursWorked, openEntry.accruedHours);
+
+        return Response.json(apiSuccess({ action: "CLOCKED_OUT", employee, hoursWorked }));
       }
 
-      const allBreaks = await prisma.breakEntry.findMany({ where: { timeEntryId: openEntry.id } });
-      const totalBreakMs = allBreaks.reduce((s, b) => {
-        if (!b.endedAt) return s;
-        return s + (b.durationMin ?? 0) * 60000;
-      }, 0);
-      const rawMs = now.getTime() - openEntry.clockIn.getTime();
-      const hoursWorked = Math.max(0, (rawMs - totalBreakMs) / 3_600_000);
+      // ── START REST BREAK ───────────────────────────────────────────────
+      if (action === "BREAK_START_REST") {
+        if (!openEntry || openEntry.status !== "IN_PROGRESS")
+          return apiError("Not available", "Not clocked in or already on break", 409);
 
-      await prisma.timeEntry.update({
-        where: { id: openEntry.id },
-        data: { clockOut: now, hoursWorked, status: "COMPLETED", clockOutMethod: "KIOSK" },
-      });
-      await triggerAccrualForHoursWorked(employeeId, hoursWorked);
+        await prisma.$transaction([
+          prisma.breakEntry.create({
+            data: { timeEntryId: openEntry.id, breakType: "REST", startedAt: now },
+          }),
+          prisma.timeEntry.update({ where: { id: openEntry.id }, data: { status: "ON_BREAK" } }),
+        ]);
 
-      return Response.json(apiSuccess({ action: "CLOCKED_OUT", employee, hoursWorked }));
-    }
+        return Response.json(apiSuccess({ action: "BREAK_STARTED", breakType: "REST", employee }));
+      }
 
-    // ── START REST BREAK ───────────────────────────────────────────────
-    if (action === "BREAK_START_REST") {
-      if (!openEntry || openEntry.status !== "IN_PROGRESS")
-        return apiError("Not available", "Not clocked in or already on break", 409);
+      // ── START MEAL / LUNCH BREAK ───────────────────────────────────────
+      if (action === "BREAK_START_MEAL") {
+        if (!openEntry || openEntry.status !== "IN_PROGRESS")
+          return apiError("Not available", "Not clocked in or already on break", 409);
 
-      await prisma.$transaction([
-        prisma.breakEntry.create({
-          data: { timeEntryId: openEntry.id, breakType: "REST", startedAt: now },
-        }),
-        prisma.timeEntry.update({ where: { id: openEntry.id }, data: { status: "ON_BREAK" } }),
-      ]);
+        await prisma.$transaction([
+          prisma.breakEntry.create({
+            data: { timeEntryId: openEntry.id, breakType: "MEAL", startedAt: now },
+          }),
+          prisma.timeEntry.update({ where: { id: openEntry.id }, data: { status: "ON_BREAK" } }),
+        ]);
 
-      return Response.json(apiSuccess({ action: "BREAK_STARTED", breakType: "REST", employee }));
-    }
+        return Response.json(apiSuccess({ action: "BREAK_STARTED", breakType: "MEAL", employee }));
+      }
 
-    // ── START MEAL / LUNCH BREAK ───────────────────────────────────────
-    if (action === "BREAK_START_MEAL") {
-      if (!openEntry || openEntry.status !== "IN_PROGRESS")
-        return apiError("Not available", "Not clocked in or already on break", 409);
+      // ── END BREAK ──────────────────────────────────────────────────────
+      if (action === "BREAK_END") {
+        if (!openEntry || openEntry.status !== "ON_BREAK")
+          return apiError("Not on break", "Employee is not on break", 409);
 
-      await prisma.$transaction([
-        prisma.breakEntry.create({
-          data: { timeEntryId: openEntry.id, breakType: "MEAL", startedAt: now },
-        }),
-        prisma.timeEntry.update({ where: { id: openEntry.id }, data: { status: "ON_BREAK" } }),
-      ]);
+        const openBreak = openEntry.breaks[0];
+        if (!openBreak || openBreak.endedAt)
+          return apiError("No break", "No open break found", 404);
 
-      return Response.json(apiSuccess({ action: "BREAK_STARTED", breakType: "MEAL", employee }));
-    }
+        const durationMin = (now.getTime() - openBreak.startedAt.getTime()) / 60000;
 
-    // ── END BREAK ──────────────────────────────────────────────────────
-    if (action === "BREAK_END") {
-      if (!openEntry || openEntry.status !== "ON_BREAK")
-        return apiError("Not on break", "Employee is not on break", 409);
-
-      const openBreak = openEntry.breaks[0];
-      if (!openBreak || openBreak.endedAt)
-        return apiError("No break", "No open break found", 404);
-
-      const durationMin = (now.getTime() - openBreak.startedAt.getTime()) / 60000;
-
-      await prisma.$transaction([
-        prisma.breakEntry.update({
-          where: { id: openBreak.id },
-          data: { endedAt: now, durationMin },
-        }),
-        prisma.timeEntry.update({ where: { id: openEntry.id }, data: { status: "IN_PROGRESS" } }),
-      ]);
-
-      return Response.json(
-        apiSuccess({ action: "BREAK_ENDED", breakType: openBreak.breakType, employee })
-      );
-    }
-
-    // ── NO ACTION: first scan ──────────────────────────────────────────
-    if (!openEntry) {
-      // Bug fix: same-day re-clock — re-open completed entry, record gap as REST break
-      const todayEntry = await prisma.timeEntry.findFirst({
-        where: {
-          employeeId,
-          status: "COMPLETED",
-          clockIn: { gte: startOfDay(now), lte: endOfDay(now) },
-        },
-        orderBy: { clockIn: "desc" },
-      });
-
-      if (todayEntry && todayEntry.clockOut) {
-        const gapMin = (now.getTime() - todayEntry.clockOut.getTime()) / 60000;
-
-        await prisma.$transaction(async (tx) => {
-          await tx.breakEntry.create({
-            data: {
-              timeEntryId: todayEntry.id,
-              breakType: "REST",
-              startedAt: todayEntry.clockOut!,
-              endedAt: now,
-              durationMin: gapMin,
-            },
-          });
-          return tx.timeEntry.update({
-            where: { id: todayEntry.id },
-            data: { clockOut: null, hoursWorked: null, status: "IN_PROGRESS" },
-          });
-        });
+        await prisma.$transaction([
+          prisma.breakEntry.update({
+            where: { id: openBreak.id },
+            data: { endedAt: now, durationMin },
+          }),
+          prisma.timeEntry.update({ where: { id: openEntry.id }, data: { status: "IN_PROGRESS" } }),
+        ]);
 
         return Response.json(
-          apiSuccess({ action: "CLOCKED_IN", employee, resumedShift: true })
+          apiSuccess({ action: "BREAK_ENDED", breakType: openBreak.breakType, employee })
         );
       }
 
-      // Fresh clock-in
-      await prisma.timeEntry.create({
-        data: { employeeId, clockIn: now, status: "IN_PROGRESS", clockInMethod: "KIOSK" },
-      });
-      return Response.json(apiSuccess({ action: "CLOCKED_IN", employee }));
-    }
+      // ── NO ACTION: first scan ──────────────────────────────────────────
+      if (!openEntry) {
+        // Bug fix: same-day re-clock — re-open completed entry, record gap as REST break
+        const todayEntry = await prisma.timeEntry.findFirst({
+          where: {
+            employeeId,
+            status: "COMPLETED",
+            clockIn: { gte: startOfCompanyDay(now), lte: endOfCompanyDay(now) },
+          },
+          orderBy: { clockIn: "desc" },
+        });
 
-    // Already clocked in → return state for choice screen
-    const openBreak = openEntry.breaks[0];
-    const elapsed = Math.floor((now.getTime() - openEntry.clockIn.getTime()) / 1000);
-    const breakElapsed =
-      openBreak && !openBreak.endedAt
-        ? Math.floor((now.getTime() - openBreak.startedAt.getTime()) / 1000)
-        : 0;
+        if (todayEntry && todayEntry.clockOut) {
+          const gapMin = (now.getTime() - todayEntry.clockOut.getTime()) / 60000;
 
-    return Response.json(
-      apiSuccess({
-        action: "NEEDS_CHOICE",
-        status: openEntry.status,
-        breakType: openBreak?.breakType ?? null,
-        employee,
-        elapsed,
-        breakElapsed,
-      })
-    );
+          await prisma.$transaction(async (tx) => {
+            await tx.breakEntry.create({
+              data: {
+                timeEntryId: todayEntry.id,
+                breakType: "REST",
+                startedAt: todayEntry.clockOut!,
+                endedAt: now,
+                durationMin: gapMin,
+              },
+            });
+            return tx.timeEntry.update({
+              where: { id: todayEntry.id },
+              data: {
+                clockOut: null,
+                hoursWorked: null,
+                accruedHours: accruedHoursOnResume(todayEntry),
+                status: "IN_PROGRESS",
+              },
+            });
+          });
+
+          return Response.json(
+            apiSuccess({ action: "CLOCKED_IN", employee, resumedShift: true })
+          );
+        }
+
+        // Fresh clock-in
+        await prisma.timeEntry.create({
+          data: { employeeId, clockIn: now, status: "IN_PROGRESS", clockInMethod: "KIOSK" },
+        });
+        return Response.json(apiSuccess({ action: "CLOCKED_IN", employee }));
+      }
+
+      // Already clocked in → return state for choice screen
+      const openBreak = openEntry.breaks[0];
+      const elapsed = Math.floor((now.getTime() - openEntry.clockIn.getTime()) / 1000);
+      const breakElapsed =
+        openBreak && !openBreak.endedAt
+          ? Math.floor((now.getTime() - openBreak.startedAt.getTime()) / 1000)
+          : 0;
+
+      return Response.json(
+        apiSuccess({
+          action: "NEEDS_CHOICE",
+          status: openEntry.status,
+          breakType: openBreak?.breakType ?? null,
+          employee,
+          elapsed,
+          breakElapsed,
+        })
+      );
+    });
   } catch (err) {
     console.error("[kiosk/clock]", err);
     return apiError("Server error", "Clock action failed", 500);

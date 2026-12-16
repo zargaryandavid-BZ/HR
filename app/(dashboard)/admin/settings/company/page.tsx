@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PageHeader } from "@/components/shared/page-header";
@@ -46,16 +48,21 @@ export default function CompanySettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      return res.json();
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? json.error ?? "Failed to save");
+      return json.data as SettingsForm;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["company-settings"] }),
+    onSuccess: () => {
+      toast.success("Settings saved");
+      queryClient.invalidateQueries({ queryKey: ["company-settings"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
   });
 
-  if (isLoading) return <Skeleton className="h-64 w-full" />;
-
-  if (settings && !watch("overtimeThresholdHours")) {
-    reset(settings);
-  }
+  // Load saved settings into the form once they arrive (never during render)
+  useEffect(() => {
+    if (settings) reset(settings, { keepDirtyValues: true });
+  }, [settings, reset]);
 
   const toggleLocationMutation = useMutation({
     mutationFn: async (enabled: boolean) => {
@@ -72,7 +79,14 @@ export default function CompanySettingsPage() {
       setValue("locationRequirementEnabled", data.locationRequirementEnabled);
       queryClient.invalidateQueries({ queryKey: ["company-settings"] });
     },
+    onError: (error: Error, enabled) => {
+      setValue("locationRequirementEnabled", !enabled);
+      toast.error(error.message);
+    },
   });
+
+  // Early return only after every hook has run, so hook order never changes
+  if (isLoading) return <Skeleton className="h-64 w-full" />;
 
   return (
     <div>

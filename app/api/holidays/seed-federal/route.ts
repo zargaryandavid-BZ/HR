@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { generateFederalHolidaysForYear } from "@/lib/utils/federal-holidays";
 
 const seedSchema = z.object({
@@ -32,7 +32,9 @@ export async function POST(request: NextRequest) {
     return Response.json(
       apiSuccess({ created: result.count }, `Seeded ${result.count} holidays for ${year}`)
     );
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to seed federal holidays", 500);
   }
 }

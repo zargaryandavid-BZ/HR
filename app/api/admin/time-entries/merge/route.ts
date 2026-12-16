@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 
 /**
  * POST /api/admin/time-entries/merge
@@ -127,7 +127,9 @@ export async function POST() {
           : `Merged ${deletedEntries} duplicate entries across ${mergedGroups} days`
       )
     );
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to merge entries", 500);
   }
 }

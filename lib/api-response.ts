@@ -32,3 +32,24 @@ export function getPaginationParams(searchParams: URLSearchParams) {
   const skip = (page - 1) * limit;
   return { page, limit, skip };
 }
+
+/**
+ * requireRole()/requireAuth() signal "not logged in / wrong role" by throwing a
+ * Next.js redirect (right for pages). In API route handlers the try/catch swallows
+ * that and answers 500. Call this first in an API catch block: it turns the
+ * redirect into a proper JSON 401 (not signed in) or 403 (wrong role).
+ */
+export function apiAuthErrorResponse(error: unknown): Response | null {
+  const digest =
+    typeof error === "object" && error !== null && "digest" in error
+      ? (error as { digest?: unknown }).digest
+      : undefined;
+  if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT")) return null;
+
+  // digest format: NEXT_REDIRECT;<type>;<url>;<status>;
+  const target = digest.split(";")[2] ?? "";
+  if (target.startsWith("/login")) {
+    return apiError("Unauthorized", "Your session has expired. Please sign in again.", 401);
+  }
+  return apiError("Forbidden", "You do not have permission to do this", 403);
+}

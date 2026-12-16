@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
 import { canAccessEmployee } from "@/lib/manager-scope";
 
@@ -64,6 +64,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       apiSuccess({ items, nextCursor: hasMore ? items[items.length - 1]?.id : null })
     );
   } catch (err) {
+    const authErrorResponse = apiAuthErrorResponse(err);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Failed to load activity", String(err), 500);
   }
 }

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { onboardingStepSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 
@@ -45,7 +45,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
     const updated = await prisma.onboardingStep.findUnique({ where: { id: stepId } });
     return Response.json(apiSuccess(updated, "Step updated"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to update step", 500);
   }
 }
@@ -93,7 +95,9 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(null, "Step deleted"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to delete step", 500);
   }
 }

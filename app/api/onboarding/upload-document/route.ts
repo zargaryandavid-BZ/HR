@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { uploadOnboardingDocument } from "@/lib/onboarding/storage";
 
 /** Upload a PDF document for a DOCUMENT_SIGN step */
@@ -28,7 +28,9 @@ export async function POST(request: NextRequest) {
     return Response.json(
       apiSuccess({ fileUrl: result.url, fileName: file.name }, "Document uploaded")
     );
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to upload document", 500);
   }
 }

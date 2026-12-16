@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { departmentSchema } from "@/lib/validations";
 
 /** List all departments */
@@ -15,7 +15,9 @@ export async function GET() {
     });
 
     return Response.json(apiSuccess(departments));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }
@@ -35,7 +37,9 @@ export async function POST(request: NextRequest) {
     const department = await prisma.department.create({ data: parsed.data });
 
     return Response.json(apiSuccess(department, "Department created"), { status: 201 });
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to create department", 500);
   }
 }

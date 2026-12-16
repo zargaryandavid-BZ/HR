@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { DEFAULT_ACCRUAL_POLICY } from "@/lib/accrual/constants";
 import { ensureDefaultAccrualPolicy } from "@/lib/accrual";
 
@@ -31,7 +31,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       (await ensureDefaultAccrualPolicy(positionId));
 
     return Response.json(apiSuccess(policy));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }
@@ -58,7 +60,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(policy, "Accrual policy saved"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to save accrual policy", 500);
   }
 }

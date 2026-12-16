@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { positionPatchSchema } from "@/lib/validations";
 
 type RouteParams = { params: Promise<{ positionId: string }> };
@@ -31,7 +31,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
 
     return Response.json(apiSuccess(position));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }
@@ -64,7 +66,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(position, "Position updated"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to update position", 500);
   }
 }
@@ -118,7 +122,9 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(null, "Position deleted"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to delete position", 500);
   }
 }

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { detectAndFlagMissedClockOuts } from "@/lib/time/missed-clockout";
 
 export async function GET() {
@@ -46,7 +46,9 @@ export async function GET() {
     });
 
     return Response.json(apiSuccess(live));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to fetch live clock data", 500);
   }
 }

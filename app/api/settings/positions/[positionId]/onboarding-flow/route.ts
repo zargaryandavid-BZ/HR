@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { onboardingTemplateSchema } from "@/lib/validations";
 
 type RouteParams = { params: Promise<{ positionId: string }> };
@@ -31,7 +31,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess({ position, template }));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }
@@ -66,7 +68,9 @@ export async function POST(_request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(template, "Automation created"), { status: 201 });
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to create automation", 500);
   }
 }
@@ -120,7 +124,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     });
 
     return Response.json(apiSuccess(template, "Onboarding flow saved"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to save onboarding flow", 500);
   }
 }
@@ -152,7 +158,9 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     await prisma.onboardingTemplate.delete({ where: { id: template.id } });
 
     return Response.json(apiSuccess(null, "Onboarding flow deleted"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to delete onboarding flow", 500);
   }
 }

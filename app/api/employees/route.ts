@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { getSession, requireRole } from "@/lib/auth";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError, getPaginationParams } from "@/lib/api-response";
+import { apiSuccess, apiError, getPaginationParams, apiAuthErrorResponse } from "@/lib/api-response";
 import { employeeFormSchema } from "@/lib/validations";
 import { createEmployee, buildEmployeeWhereClause } from "@/lib/employees";
 import { employeeListSelect, sanitizeEmployeeResponse } from "@/lib/employees/personal-info";
@@ -85,6 +85,8 @@ export async function GET(request: NextRequest) {
       })
     );
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     // #region agent log
     console.error('[debug:employees] CATCH:', error instanceof Error ? error.message : String(error), error instanceof Error ? error.stack : '');
     // #endregion
@@ -120,6 +122,8 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     console.error("Create employee error:", error instanceof Error ? error.message : "Unknown error");
     return apiError("Server error", "Failed to create employee", 500);
   }

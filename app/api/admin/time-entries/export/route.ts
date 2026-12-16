@@ -1,7 +1,16 @@
+import { apiAuthErrorResponse } from "@/lib/api-response";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, format } from "date-fns";
+import {
+  startOfCompanyWeek,
+  endOfCompanyWeek,
+  startOfCompanyMonth,
+  endOfCompanyMonth,
+  companyDateRange,
+  formatCompanyDate,
+  formatCompanyTime,
+} from "@/lib/time/company-time";
 import type { Prisma } from "@prisma/client";
 
 type EntryWithRelations = Prisma.TimeEntryGetPayload<{
@@ -46,14 +55,16 @@ export async function GET(req: NextRequest) {
     const now = new Date();
     let start: Date, end: Date;
 
+    // Ranges follow the office calendar, not the server's UTC clock
+    const customRange = range === "custom" && from && to ? companyDateRange(from, to) : null;
     if (range === "month") {
-      start = startOfMonth(now); end = endOfMonth(now);
-    } else if (range === "custom" && from && to) {
-      start = startOfDay(new Date(from)); end = endOfDay(new Date(to));
+      start = startOfCompanyMonth(now); end = endOfCompanyMonth(now);
+    } else if (customRange) {
+      start = customRange.start; end = customRange.end;
     } else {
       // default: current week
-      start = startOfWeek(now, { weekStartsOn: 1 });
-      end = endOfWeek(now, { weekStartsOn: 1 });
+      start = startOfCompanyWeek(now, 1);
+      end = endOfCompanyWeek(now, 1);
     }
 
     const entries = await prisma.timeEntry.findMany({
@@ -100,9 +111,10 @@ export async function GET(req: NextRequest) {
     for (const entry of entries as EntryWithRelations[]) {
       const emp = entry.employee;
       const name = `${emp.lastName}, ${emp.firstName}`;
-      const date = format(new Date(entry.clockIn), "yyyy-MM-dd");
-      const clockIn = format(new Date(entry.clockIn), "h:mm a");
-      const clockOut = entry.clockOut ? format(new Date(entry.clockOut), "h:mm a") : "";
+      // Payroll needs office-local times; the server runs in UTC
+      const date = formatCompanyDate(new Date(entry.clockIn));
+      const clockIn = formatCompanyTime(new Date(entry.clockIn));
+      const clockOut = entry.clockOut ? formatCompanyTime(new Date(entry.clockOut)) : "";
 
       const totalBreakMin = entry.breaks.reduce((sum, b) => sum + (b.durationMin ?? 0), 0);
       const hours = entry.hoursWorked ?? null;
@@ -152,8 +164,8 @@ export async function GET(req: NextRequest) {
     const label = range === "custom" && from && to
       ? `${from}_to_${to}`
       : range === "month"
-      ? format(now, "yyyy-MM")
-      : `week-of-${format(start, "yyyy-MM-dd")}`;
+      ? formatCompanyDate(now).slice(0, 7)
+      : `week-of-${formatCompanyDate(start)}`;
 
     const filename = `timesheet-${label}.csv`;
     const csv = lines.join("\r\n");
@@ -167,6 +179,8 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
+    const authErrorResponse = apiAuthErrorResponse(err);
+    if (authErrorResponse) return authErrorResponse;
     console.error("[timesheet export]", err);
     return new Response("Export failed", { status: 500 });
   }

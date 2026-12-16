@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { positionSchema } from "@/lib/validations";
 import { ensureDefaultAccrualPolicy } from "@/lib/accrual";
 
@@ -34,7 +34,9 @@ export async function GET(request: NextRequest) {
     });
 
     return Response.json(apiSuccess(positions));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }
@@ -68,7 +70,9 @@ export async function POST(request: NextRequest) {
     await ensureDefaultAccrualPolicy(position.id);
 
     return Response.json(apiSuccess(position, "Position created"), { status: 201 });
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to create position", 500);
   }
 }

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { canAccessEmployee } from "@/lib/manager-scope";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { getEmployeeBreakSchedule } from "@/lib/breaks/service";
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -22,7 +22,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     }
 
     return Response.json(apiSuccess(schedule));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }

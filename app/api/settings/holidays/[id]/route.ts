@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { parseFormDate, toDateOnlyString } from "@/lib/dates";
 import { holidaySchema } from "@/lib/validations";
 
@@ -35,7 +35,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         "Holiday updated"
       )
     );
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to update holiday", 500);
   }
 }
@@ -49,7 +51,9 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     await prisma.holiday.delete({ where: { id } });
 
     return Response.json(apiSuccess(null, "Holiday deleted"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to delete holiday", 500);
   }
 }

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { sendOfferEmail } from "@/lib/offers/email";
 
 const createOfferSchema = z.object({
@@ -38,6 +38,8 @@ export async function GET() {
 
     return Response.json(apiSuccess(offers));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const msg = error instanceof Error ? error.message : "Failed to fetch offers";
     return apiError("Failed", msg, 500);
   }
@@ -102,6 +104,8 @@ export async function POST(request: NextRequest) {
 
     return Response.json(apiSuccess(offer, sendNow ? "Offer sent" : "Offer saved as draft"), { status: 201 });
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const msg = error instanceof Error ? error.message : "Failed to create offer";
     return apiError("Failed", msg, 500);
   }

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { sendEmailDetailed } from "@/lib/instantly";
 import { format } from "date-fns";
 
@@ -182,6 +182,8 @@ export async function POST(request: NextRequest) {
 
     return Response.json(apiSuccess(null, "Offer letter sent"));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const msg = error instanceof Error ? error.message : "Failed";
     return apiError("Failed", msg, 500);
   }

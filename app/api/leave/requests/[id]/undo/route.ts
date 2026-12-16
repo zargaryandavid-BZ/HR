@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
 import { logLeaveAudit } from "@/lib/leave/service";
 
@@ -52,7 +52,9 @@ export async function PATCH(
     });
 
     return Response.json(apiSuccess({ id }, "Leave approval undone"));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to undo leave approval", 500);
   }
 }

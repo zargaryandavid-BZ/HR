@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { leaveTypeSchema } from "@/lib/validations";
 
 /** List all leave types */
@@ -12,7 +12,9 @@ export async function GET() {
     const leaveTypes = await prisma.leaveType.findMany({ orderBy: { name: "asc" } });
 
     return Response.json(apiSuccess(leaveTypes));
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Unauthorized", "Not authorized", 401);
   }
 }
@@ -32,7 +34,9 @@ export async function POST(request: NextRequest) {
     const leaveType = await prisma.leaveType.create({ data: parsed.data });
 
     return Response.json(apiSuccess(leaveType, "Leave type created"), { status: 201 });
-  } catch {
+  } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     return apiError("Server error", "Failed to create leave type", 500);
   }
 }

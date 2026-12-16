@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { apiSuccess, apiError } from "@/lib/api-response";
+import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { sendOfferEmail } from "@/lib/offers/email";
 
 export async function GET(
@@ -21,6 +21,8 @@ export async function GET(
     if (!offer) return apiError("Not found", "Offer not found", 404);
     return Response.json(apiSuccess(offer));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const msg = error instanceof Error ? error.message : "Failed";
     return apiError("Failed", msg, 500);
   }
@@ -84,6 +86,8 @@ export async function PATCH(
 
     return Response.json(apiSuccess(updated, "Offer updated"));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const msg = error instanceof Error ? error.message : "Failed";
     return apiError("Failed", msg, 500);
   }
@@ -103,6 +107,8 @@ export async function DELETE(
     await prisma.jobOffer.delete({ where: { id } });
     return Response.json(apiSuccess(null, "Offer deleted"));
   } catch (error) {
+    const authErrorResponse = apiAuthErrorResponse(error);
+    if (authErrorResponse) return authErrorResponse;
     const msg = error instanceof Error ? error.message : "Failed";
     return apiError("Failed", msg, 500);
   }

@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getEmployeeSession } from "@/lib/employee-session";
 import { apiSuccess, apiError } from "@/lib/api-response";
-import { startOfWeek, endOfWeek, subWeeks } from "date-fns";
+import { subWeeks } from "date-fns";
+import { startOfCompanyWeek, endOfCompanyWeek } from "@/lib/time/company-time";
 
 /** Returns the employee's time entries for the last 4 weeks */
 export async function GET() {
@@ -10,8 +11,8 @@ export async function GET() {
     if (!session) return apiError("Unauthorized", "Not authenticated", 401);
 
     const now = new Date();
-    const from = startOfWeek(subWeeks(now, 3), { weekStartsOn: 1 });
-    const to = endOfWeek(now, { weekStartsOn: 1 });
+    const from = startOfCompanyWeek(subWeeks(now, 3), 1);
+    const to = endOfCompanyWeek(now, 1);
 
     const entries = await prisma.timeEntry.findMany({
       where: {
