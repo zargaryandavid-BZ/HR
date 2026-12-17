@@ -1,7 +1,6 @@
 "use client";
 
 import { use, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shared/page-header";
@@ -31,6 +30,7 @@ import { EmployeeNotesSection } from "@/components/employees/individual-settings
 import { EmployeeHrDocumentsSection } from "@/components/employees/individual-settings/employee-hr-documents-section";
 import { useCurrentUser } from "@/lib/hooks/use-current-user";
 import { EmployeeActivityTab } from "@/components/employees/individual-settings/employee-activity-tab";
+import { EmployeeTimeHistoryTab } from "@/components/employees/individual-settings/employee-time-history-tab";
 import { EmployeeLocationClockSection } from "@/components/employees/employee-location-clock-section";
 import { Trash2 } from "lucide-react";
 import { CopyEmployeePortalLinkButton } from "@/components/employees/copy-employee-portal-link-button";
@@ -45,6 +45,7 @@ const TAB_QUERY_MAP: Record<string, string> = {
   "onboarding-docs": "documents",
   documents: "documents",
   offboarding: "offboarding",
+  time: "time",
 };
 
 /** Employee detail page with flat profile tabs */
@@ -390,19 +391,7 @@ export default function EmployeeDetailPage({ params }: PageProps) {
         </TabsContent>
 
         <TabsContent value="time" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Time History</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground text-sm">
-                Time entry history will be available in Phase 2.
-              </p>
-              <Button variant="outline" className="mt-4" asChild>
-                <Link href={`/admin/timesheet?employeeId=${id}`}>View Timesheet</Link>
-              </Button>
-            </CardContent>
-          </Card>
+          <EmployeeTimeHistoryTab employeeId={id} />
         </TabsContent>
 
         <TabsContent value="leave" className="mt-4 space-y-4">

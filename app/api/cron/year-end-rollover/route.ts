@@ -4,7 +4,7 @@ import { runYearEndRollover } from "@/lib/yearEndRollover";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 
 /** Cron endpoint to run year-end PTO rollover and sick leave logging */
-export async function POST(request: NextRequest) {
+async function handle(request: NextRequest) {
   try {
     if (!isAuthorizedCronRequest(request)) {
       return apiError("Unauthorized", "Invalid cron secret", 401);
@@ -16,3 +16,8 @@ export async function POST(request: NextRequest) {
     return apiError("Server error", "Year-end rollover failed", 500);
   }
 }
+
+/** Vercel Cron calls routes with GET */
+export const GET = handle;
+/** Kept for manual runs */
+export const POST = handle;

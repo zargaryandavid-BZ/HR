@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatDisplayMonthDay } from "@/lib/dates";
 import {
   CountBadge,
@@ -35,12 +36,13 @@ export function OffboardingInProgressCard({ instances }: OffboardingCardProps) {
             const avatarColor = getAvatarColor(instance.employeeId);
             const lastDay = instance.lastDayDate
               ? formatDisplayMonthDay(instance.lastDayDate)
-              : "—";
+              : null;
 
             return (
-              <div
+              <Link
                 key={instance.id}
-                className="flex items-center gap-3 px-4 py-3"
+                href={`/admin/employees/${instance.employeeId}?tab=offboarding`}
+                className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40"
               >
                 <EmployeeAvatar
                   employeeId={instance.employeeId}
@@ -53,11 +55,16 @@ export function OffboardingInProgressCard({ instances }: OffboardingCardProps) {
                     {instance.firstName} {instance.lastName}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Last day {lastDay} · {instance.pendingDocs} doc
+                    {lastDay ? (
+                      <>Last day {lastDay}</>
+                    ) : (
+                      <span className="text-amber-700">Last day not set</span>
+                    )}{" "}
+                    · {instance.pendingDocs} doc
                     {instance.pendingDocs !== 1 ? "s" : ""}
                   </p>
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>

@@ -8,6 +8,7 @@ import {
 import { getDocumentAgeChip } from "@/lib/admin/dashboard-utils";
 import { cn } from "@/lib/utils";
 import type { AdminDashboardData } from "@/lib/admin/dashboard-data";
+import { RemindUnsignedButton } from "@/components/admin/dashboard/remind-unsigned-button";
 
 type UnsignedDocumentsCardProps = {
   assignments: AdminDashboardData["unsignedAssignments"];
@@ -24,11 +25,14 @@ export function UnsignedDocumentsCard({
       title="Unsigned documents"
       badge={
         unsignedCount > 0 ? (
-          <CountBadge
-            count={unsignedCount}
-            label="unsigned"
-            className="border-red-200 bg-red-50 text-red-700"
-          />
+          <div className="flex items-center gap-2">
+            <RemindUnsignedButton />
+            <CountBadge
+              count={unsignedCount}
+              label="unsigned"
+              className="border-red-200 bg-red-50 text-red-700"
+            />
+          </div>
         ) : undefined
       }
     >

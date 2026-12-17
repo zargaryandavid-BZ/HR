@@ -200,19 +200,19 @@ The two cron endpoints are designed to be triggered by Vercel Cron Jobs:
 
 | Endpoint | Schedule (suggested) | Purpose |
 |----------|---------------------|---------|
-| `GET /api/cron/missed-clockouts` | Daily at midnight | Flag time entries still open at end of day |
-| `GET /api/cron/year-end-rollover` | December 31 at 11 PM | Process year-end leave balance rollover |
+| `GET /api/cron/missed-clockouts` | Daily at 10:00 UTC (2–3 AM Pacific) | Flag time entries still open at end of day |
+| `GET /api/cron/year-end-rollover` | December 31 at 23:00 UTC (3 PM Pacific, still Dec 31 in UTC so the year is right) | Process year-end leave balance rollover |
 
 **Authentication:** All cron requests must include `Authorization: Bearer <CRON_SECRET>` where `CRON_SECRET` matches the environment variable. The route handler verifies this header and returns `401` if it doesn't match.
 
-**Vercel cron configuration** (example `vercel.json`):
+Vercel cron schedules are in UTC. Both jobs are configured in the repo's `vercel.json`, which also pins functions to `pdx1` (Portland), next to the Supabase database in `us-west-2`:
 
 ```json
 {
   "crons": [
     {
       "path": "/api/cron/missed-clockouts",
-      "schedule": "0 0 * * *"
+      "schedule": "0 10 * * *"
     },
     {
       "path": "/api/cron/year-end-rollover",
