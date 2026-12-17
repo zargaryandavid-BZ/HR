@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, ExternalLink, LogOut, Menu, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Link2, LogOut, Menu, X } from "lucide-react";
 import { cn, getDashboardPathForRole } from "@/lib/utils";
 import { getNavItemsForRole, getNavGroupsForRole } from "@/lib/navigation";
 import { useCurrentUser } from "@/lib/hooks/use-current-user";
@@ -335,6 +335,7 @@ export function AppShell({ children }: AppShellProps) {
                     Clock Station
                   </a>
                 </Button>
+                <TabletLinkButton />
                 <a
                   href="/employee/login"
                   target="_blank"
@@ -385,5 +386,36 @@ export function AppShell({ children }: AppShellProps) {
         </main>
       </div>
     </div>
+  );
+}
+
+/** Copies the tablet link: opening it on a tablet runs the Clock Station with nobody signed in */
+function TabletLinkButton() {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  async function copyLink() {
+    try {
+      const res = await fetch("/api/kiosk/link", { method: "POST" });
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      const { data } = await res.json();
+      await navigator.clipboard.writeText(data.url);
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
+    setTimeout(() => setStatus("idle"), 2500);
+  }
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="hidden sm:flex items-center gap-1.5 text-xs font-medium"
+      onClick={copyLink}
+      title="Copy the link to open on the Clock Station tablet. Nobody needs to sign in there."
+    >
+      {status === "copied" ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+      {status === "copied" ? "Link copied" : status === "failed" ? "Could not copy" : "Tablet link"}
+    </Button>
   );
 }

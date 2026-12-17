@@ -213,7 +213,13 @@ export function ClockStationClient() {
   const [approved, setApproved] = useState<boolean | null>(null);
 
   useEffect(() => {
-    fetch("/api/kiosk/device", { method: "POST" })
+    // A tablet link carries ?key=, which approves this tablet with nobody signing in
+    const key = new URLSearchParams(window.location.search).get("key");
+    fetch("/api/kiosk/device", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(key ? { key } : {}),
+    })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Status ${res.status}`))))
       .then((json) => setApproved(json.data.approved))
       // Offline or a server hiccup: carry on, clocking in reports its own errors
@@ -227,13 +233,15 @@ export function ClockStationClient() {
     <div className={"mx-auto max-w-xl text-center text-slate-800"}>
       <p className="text-3xl font-semibold">Set up this tablet</p>
       <p className="mt-4 text-xl text-slate-600">
-        A manager signs in here one time. After that, the Clock Station works without anyone signed in.
+        Open the tablet link on this tablet. A manager copies it with the Tablet link button at the top of the
+        admin pages. After that, the Clock Station works without anyone signed in.
       </p>
+      <p className="mt-4 text-lg text-slate-500">Or a manager can sign in here one time.</p>
       <a
         href="/login?redirect=/clock-station"
         className={cn("mt-8 flex h-16 w-full items-center justify-center rounded-2xl bg-[#0F6E56] text-xl font-semibold text-white active:bg-emerald-900", FOCUS)}
       >
-        Sign in to set up
+        Manager sign in
       </a>
     </div>
   );

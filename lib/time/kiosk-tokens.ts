@@ -20,6 +20,7 @@ const ACTION_TOKEN_TTL_SECONDS = 120;
 export const CODE_TOKEN_TTL_SECONDS = 300;
 const VERIFIED_TOKEN_TTL_SECONDS = 60;
 export const DEVICE_TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60;
+const TABLET_LINK_TTL_SECONDS = 10 * 365 * 24 * 60 * 60;
 
 function sign(body: string): string {
   const secret = process.env.EMPLOYEE_SESSION_SECRET;
@@ -81,5 +82,7 @@ export const createVerifiedToken = (employeeId: string) => createToken("v", empl
 export const verifyVerifiedToken = (token: string) => verifiedId(token, "v");
 
 export const createDeviceToken = (userId: string) => createToken("d", userId, DEVICE_TOKEN_TTL_SECONDS);
+/** Key for the tablet link: approves any browser that opens it, as its manager would */
+export const createTabletLinkToken = (userId: string) => createToken("d", userId, TABLET_LINK_TTL_SECONDS);
 /** Id of the manager who approved the tablet, or null */
 export const verifyDeviceToken = (token: string) => verifiedId(token, "d");
