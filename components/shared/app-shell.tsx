@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/components/shared/notification-bell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HR_APP_SHORT_NAME } from "@/lib/branding";
 
 type AppShellProps = {
   children: React.ReactNode;
@@ -150,7 +151,7 @@ export function AppShell({ children }: AppShellProps) {
       <div className="flex items-center justify-between px-4 py-5 border-b">
         {!collapsed && (
           <Link href={role ? getDashboardPathForRole(role) : "/"} className="font-bold text-lg">
-            Bazaar HR
+            {HR_APP_SHORT_NAME}
           </Link>
         )}
         <Button

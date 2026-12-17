@@ -38,6 +38,7 @@ import {
   type CandidateIntakeInput,
 } from "@/lib/candidate/intake-validation";
 import { normalizePhoneOnBlur, sanitizePhoneInput } from "@/lib/schedule";
+import { COMPANY_NAME } from "@/lib/branding";
 
 type OfferSummary = {
   candidateFirst: string;
@@ -248,7 +249,7 @@ export default function CandidateIntakePage({
       <div className="max-w-2xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center space-y-1">
-          <p className="text-muted-foreground text-sm">Bazaar Printing · New Employee Intake</p>
+          <p className="text-muted-foreground text-sm">{COMPANY_NAME} · New Employee Intake</p>
           <h1 className="text-2xl font-bold text-slate-800">
             Welcome, {offer.candidateFirst}!
           </h1>
@@ -464,7 +465,7 @@ export default function CandidateIntakePage({
                   htmlFor="emergency-consent"
                   className="text-sm leading-relaxed cursor-pointer font-normal"
                 >
-                  I authorize Bazaar Printing to contact the person listed above in case of an
+                  I authorize {COMPANY_NAME} to contact the person listed above in case of an
                   emergency involving me.
                 </Label>
               </div>

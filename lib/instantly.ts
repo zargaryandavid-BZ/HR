@@ -1,5 +1,6 @@
 import { getAppUrl } from "@/lib/app-url";
 import { buildBrandedEmailHtml } from "@/lib/email/template";
+import { HR_APP_NAME } from "@/lib/branding";
 
 export type SendEmailResult =
   | { ok: true }
@@ -108,7 +109,7 @@ export async function sendWelcomeEmail(
   const loginUrl = `${appUrl}/login`;
 
   const html = buildBrandedEmailHtml({
-    preheader: "Your Bazaar Printing HR portal account is ready",
+    preheader: `Your ${HR_APP_NAME} portal account is ready`,
     greeting: name,
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#3f3f46;">
@@ -134,8 +135,8 @@ export async function sendWelcomeEmail(
     `,
     ctaLabel: "Log In Now",
     ctaUrl: loginUrl,
-    footerNote: "This email was sent by Bazaar Printing HR. If you did not expect this, please contact your HR administrator.",
+    footerNote: `This email was sent by ${HR_APP_NAME}. If you did not expect this, please contact your HR administrator.`,
   });
 
-  return sendEmail(email, "Welcome to Bazaar Printing HR", html);
+  return sendEmail(email, `Welcome to ${HR_APP_NAME}`, html);
 }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { COMPANY_NAME } from "@/lib/branding";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -82,7 +83,7 @@ export default function PublicDocsPage({ params }: PageProps) {
     <div className="h-dvh overflow-y-auto bg-background">
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
         <header className="space-y-2">
-          <p className="text-lg font-bold tracking-tight">Pixel Press Print</p>
+          <p className="text-lg font-bold tracking-tight">{COMPANY_NAME}</p>
           <h1 className="text-2xl font-semibold">Hello, {data.employee.firstName}</h1>
           <p className="text-muted-foreground text-sm">
             Please review and return your documents below. Download each one, sign it,

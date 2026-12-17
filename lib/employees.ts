@@ -10,6 +10,7 @@ import { buildAddressBirthdateData } from "@/lib/employees/personal-info";
 import { generateEmployeeNumber } from "@/lib/employees/employee-number";
 import { createLeaveBalancesForEmployee } from "@/lib/leave/balances";
 import { seedCompanyWideDocumentAssignments, seedAutomationDocumentAssignments } from "@/lib/documents/assignments";
+import { HR_APP_NAME } from "@/lib/branding";
 
 /** Generate a secure temporary password for new accounts */
 function generateTempPassword(): string {
@@ -135,7 +136,7 @@ export async function createEmployee(
     const appUrl = getAppUrl();
     await sendSms(
       input.phone,
-      `Welcome to Bazaar Printing HR! Log in at ${appUrl}/login with ${workEmail}. Check your email for your temporary password.`
+      `Welcome to ${HR_APP_NAME}! Log in at ${appUrl}/login with ${workEmail}. Check your email for your temporary password.`
     );
   }
 

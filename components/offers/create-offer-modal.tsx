@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { generateOfferLetterPdfFromData } from "@/lib/offers/offer-letter-pdf";
+import { COMPANY_NAME } from "@/lib/branding";
 
 const schema = z.object({
   candidateFirst: z.string().min(1, "Required"),
@@ -462,7 +463,7 @@ export function CreateOfferModal({ open, onClose }: Props) {
             <div className="flex-1 overflow-y-auto py-4 pr-1">
               <div className="bg-white border rounded-lg shadow-sm p-8 max-w-[520px] mx-auto">
                 <div className="text-center mb-5 pb-4 border-b">
-                  <p className="font-bold text-sm tracking-wide">Bazaar Printing</p>
+                  <p className="font-bold text-sm tracking-wide">{COMPANY_NAME}</p>
                   <p className="text-xs text-muted-foreground">HR Department</p>
                   <p className="font-semibold text-sm mt-1 tracking-widest uppercase text-slate-700">
                     Offer Letter

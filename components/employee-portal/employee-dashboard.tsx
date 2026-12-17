@@ -19,6 +19,7 @@ import { UserCog } from "lucide-react";
 import { EmployeeClockWidget } from "./employee-clock-widget";
 import { EmployeeDayPlan } from "./employee-day-plan";
 import { EmployeeTimeHistory } from "./employee-time-history";
+import { COMPANY_NAME } from "@/lib/branding";
 
 type MeData = {
   id: string;
@@ -59,7 +60,7 @@ export function EmployeeDashboard() {
           </div>
           <div className="text-sm font-semibold text-slate-800 hidden sm:block">
             Employee Portal
-            <span className="text-slate-400 font-normal"> · Pixel Press Print</span>
+            <span className="text-slate-400 font-normal"> · {COMPANY_NAME}</span>
           </div>
         </div>
 

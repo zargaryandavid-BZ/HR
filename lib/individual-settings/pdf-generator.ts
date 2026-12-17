@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { Employee, Department } from "@prisma/client";
 import { formatDisplayDate } from "@/lib/dates";
+import { COMPANY_NAME, COMPANY_LEGAL_NAME } from "@/lib/branding";
 
 type EmployeeWithRelations = Employee & {
   department: Department | null;
@@ -160,7 +161,7 @@ export async function generateOfferLetterPdf(
     color: rgb(0.97, 0.97, 0.97),
   });
   y += 44;
-  drawCenteredText("PixelPress Print  •  Bazaar Printing", 14, fontBold);
+  drawCenteredText(COMPANY_NAME, 14, fontBold);
   drawCenteredText("HR Department", 10, font, rgb(0.35, 0.35, 0.35));
   y -= 12;
   drawCenteredText("OFFER LETTER", 13, fontBold);
@@ -231,7 +232,7 @@ export async function generateOfferLetterPdf(
   y -= 22;
   page.drawText("Hayk Zohrabyan, CEO", { x: margin, y, size: 11, font: fontBold });
   y -= 16;
-  page.drawText("Pixel Press Print Inc", { x: margin, y, size: 11, font });
+  page.drawText(COMPANY_LEGAL_NAME, { x: margin, y, size: 11, font });
 
   y -= 20;
   page.drawText("Acceptance of Offer", { x: margin, y, size: 11, font: fontBold });
@@ -293,7 +294,7 @@ export async function generateWelcomeEmailPdf(
     ? `${employee.manager.firstName} ${employee.manager.lastName}`
     : "To be confirmed";
 
-  page.drawText(`Subject: Welcome to Pixel Press Print, ${firstName}!`, {
+  page.drawText(`Subject: Welcome to ${COMPANY_NAME}, ${firstName}!`, {
     x: margin,
     y,
     size: 12,
@@ -304,7 +305,7 @@ export async function generateWelcomeEmailPdf(
   page.drawText(`Hi ${firstName},`, { x: margin, y, size: 11, font });
   y -= 24;
 
-  const intro = "We're excited to welcome you to the Pixel Press Print team!";
+  const intro = `We're excited to welcome you to the ${COMPANY_NAME} team!`;
   y = drawLines(page, wrapText(intro, font, 11, contentWidth), margin, y, font, 11, 16);
   y -= 12;
 
@@ -370,7 +371,7 @@ export async function generateWelcomeEmailPdf(
   y -= 24;
   page.drawText("David Zargaryan", { x: margin, y, size: 11, font: fontBold });
   y -= 16;
-  page.drawText("CEO, Pixel Press Print Inc", { x: margin, y, size: 11, font });
+  page.drawText(`CEO, ${COMPANY_LEGAL_NAME}`, { x: margin, y, size: 11, font });
   y -= 16;
   page.drawText("+1 (747) 378-0173", { x: margin, y, size: 10, font });
   y -= 14;

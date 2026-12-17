@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
+import { COMPANY_NAME } from "@/lib/branding";
 
 type EmployeeOption = {
   id: string;
@@ -177,7 +178,7 @@ function EmployeeLoginForm() {
             HR
           </div>
           <h1 className="text-2xl font-bold text-slate-900">Employee Portal</h1>
-          <p className="text-sm text-slate-500 mt-1">Bazaar Printing</p>
+          <p className="text-sm text-slate-500 mt-1">{COMPANY_NAME}</p>
         </div>
 
         {errorParam === "invalid_token" && (

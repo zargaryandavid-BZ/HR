@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { QueryProvider } from "@/components/providers/query-provider";
 import "./globals.css";
+import { COMPANY_NAME, HR_APP_NAME } from "@/lib/branding";
 
 export const metadata: Metadata = {
-  title: "Bazaar Printing HR",
-  description: "HR Management Platform for Bazaar Printing",
+  title: HR_APP_NAME,
+  description: `HR Management Platform for ${COMPANY_NAME}`,
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32", type: "image/png" },

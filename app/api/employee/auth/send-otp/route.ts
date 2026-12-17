@@ -5,6 +5,7 @@ import { sendSms } from "@/lib/twilio";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { OTP_SEND_WINDOW_MINUTES, OTP_TTL_MINUTES } from "@/lib/employee-otp";
 import { issueOtp } from "@/lib/employee-otp-service";
+import { COMPANY_NAME } from "@/lib/branding";
 
 const schema = z.union([
   z.object({ employeeId: z.string().min(1) }),
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      await sendSms(phone, `Your Pixel Press Print login code is: ${code}. Expires in 10 minutes.`);
+      await sendSms(phone, `Your ${COMPANY_NAME} login code is: ${code}. Expires in 10 minutes.`);
     }
 
     // Always return the same response to prevent enumeration

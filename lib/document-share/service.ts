@@ -10,6 +10,7 @@ import { createInAppNotification } from "@/lib/documents/service";
 import { logIndividualSettingsAudit } from "@/lib/individual-settings/audit";
 
 import { getAppUrl } from "@/lib/app-url";
+import { COMPANY_NAME } from "@/lib/branding";
 
 const LINK_EXPIRY_DAYS = 7;
 
@@ -94,17 +95,17 @@ export async function sendDocumentShareLink({
   if (channel === "SMS") {
     const docLine =
       docCount > 0
-        ? `You have ${docCount} onboarding document${docCount === 1 ? "" : "s"} to complete for Pixel Press Print.`
-        : "Your onboarding documents from Pixel Press Print are ready.";
+        ? `You have ${docCount} onboarding document${docCount === 1 ? "" : "s"} to complete for ${COMPANY_NAME}.`
+        : `Your onboarding documents from ${COMPANY_NAME} are ready.`;
     const body = `Hi ${firstName}, ${docLine} Open this secure link to review and return your documents: ${linkUrl} This link expires in 7 days.`;
     await sendSms(recipient, body);
   } else {
-    const subject = "Your onboarding documents — Pixel Press Print";
+    const subject = `Your onboarding documents — ${COMPANY_NAME}`;
     const html = `<p>Hi ${firstName},</p>
 <p>Your onboarding documents are ready for review. Please open the secure link below to download each document, sign it, and upload your signed copy.</p>
 <p><a href="${linkUrl}">Open Documents →</a></p>
 <p>This link expires in 7 days.</p>
-<p>— Pixel Press Print HR Team</p>`;
+<p>— ${COMPANY_NAME} HR Team</p>`;
     await sendEmail(recipient, subject, html);
   }
 
@@ -140,15 +141,15 @@ export async function resendDocumentShareLink(linkId: string, resentBy: string) 
   const firstName = link.employee.preferredName ?? link.employee.firstName;
 
   if (link.channel === "SMS") {
-    const body = `Hi ${firstName}, your onboarding documents from Pixel Press Print are ready. Open this secure link to review and return your documents: ${linkUrl} This link expires in 7 days.`;
+    const body = `Hi ${firstName}, your onboarding documents from ${COMPANY_NAME} are ready. Open this secure link to review and return your documents: ${linkUrl} This link expires in 7 days.`;
     await sendSms(link.recipient, body);
   } else {
-    const subject = "Your onboarding documents — Pixel Press Print";
+    const subject = `Your onboarding documents — ${COMPANY_NAME}`;
     const html = `<p>Hi ${firstName},</p>
 <p>Your onboarding documents are ready for review. Please open the secure link below to download each document, sign it, and upload your signed copy.</p>
 <p><a href="${linkUrl}">Open Documents →</a></p>
 <p>This link expires in 7 days.</p>
-<p>— Pixel Press Print HR Team</p>`;
+<p>— ${COMPANY_NAME} HR Team</p>`;
     await sendEmail(link.recipient, subject, html);
   }
 

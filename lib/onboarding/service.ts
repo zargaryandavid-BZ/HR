@@ -8,6 +8,7 @@ import { formatEmployeeName } from "@/lib/utils";
 import type { DocumentSignStepConfig } from "@/lib/onboarding/types";
 
 import { getAppUrl } from "@/lib/app-url";
+import { COMPANY_NAME } from "@/lib/branding";
 
 /** Build the employee-facing onboarding portal URL */
 export function getOnboardingPortalUrl(instanceId: string): string {
@@ -45,7 +46,7 @@ export async function sendOnboardingInvite(
   if (employee.phone) {
     await sendSms(
       employee.phone,
-      `Hi ${name}, your Bazaar Printing onboarding for ${positionName} is ready (${stepCount} steps). Start here: ${portalUrl}`
+      `Hi ${name}, your ${COMPANY_NAME} onboarding for ${positionName} is ready (${stepCount} steps). Start here: ${portalUrl}`
     );
   }
 }

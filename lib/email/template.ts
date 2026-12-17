@@ -1,3 +1,4 @@
+import { HR_APP_NAME } from "@/lib/branding";
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -52,7 +53,7 @@ export function buildBrandedEmailHtml({
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bazaar Printing HR</title>
+    <title>${HR_APP_NAME}</title>
   </head>
   <body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181b;">
     ${safePreheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${safePreheader}</div>` : ""}
@@ -66,7 +67,7 @@ export function buildBrandedEmailHtml({
                   Employee Portal
                 </p>
                 <h1 style="margin:0;font-size:24px;line-height:1.3;font-weight:700;color:#ffffff;">
-                  Bazaar Printing HR
+                  ${HR_APP_NAME}
                 </h1>
               </td>
             </tr>
@@ -100,7 +101,7 @@ export function buildBrandedEmailHtml({
             <tr>
               <td style="padding:20px 32px 28px;border-top:1px solid #e4e4e7;background:#fafafa;text-align:center;">
                 <p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#a1a1aa;">
-                  This is an automated message from Bazaar Printing HR.
+                  This is an automated message from ${HR_APP_NAME}.
                 </p>
                 <p style="margin:0;font-size:12px;line-height:1.6;color:#a1a1aa;">
                   If you need help, contact your HR team.

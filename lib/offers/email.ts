@@ -4,6 +4,7 @@ import { sendSms } from "@/lib/twilio";
 import { getAppUrl } from "@/lib/app-url";
 import type { PayType, PayFrequency, WorkType } from "@prisma/client";
 import { format } from "date-fns";
+import { COMPANY_NAME } from "@/lib/branding";
 
 type SendOfferEmailParams = {
   candidateFirst: string;
@@ -40,11 +41,11 @@ export async function sendOfferEmail(params: SendOfferEmailParams) {
   const offerUrl = `${appUrl}/candidate/${params.token}`;
 
   const html = buildBrandedEmailHtml({
-    preheader: `You have a job offer from Bazaar Printing — ${params.jobTitle}`,
+    preheader: `You have a job offer from ${COMPANY_NAME} — ${params.jobTitle}`,
     greeting: `${params.candidateFirst} ${params.candidateLast}`,
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#3f3f46;">
-        We are excited to offer you the following position at <strong>Bazaar Printing</strong>:
+        We are excited to offer you the following position at <strong>${COMPANY_NAME}</strong>:
       </p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border:1px solid #e4e4e7;border-radius:8px;overflow:hidden;border-collapse:separate;">
         <tr>
@@ -95,7 +96,7 @@ export async function sendOfferEmail(params: SendOfferEmailParams) {
 
   const emailResult = await sendEmailDetailed(
     params.candidateEmail,
-    `Job Offer — ${params.jobTitle} at Bazaar Printing`,
+    `Job Offer — ${params.jobTitle} at ${COMPANY_NAME}`,
     html
   );
 
@@ -103,7 +104,7 @@ export async function sendOfferEmail(params: SendOfferEmailParams) {
   if (params.candidatePhone) {
     await sendSms(
       params.candidatePhone,
-      `Hi ${params.candidateFirst}, you have a job offer from Bazaar Printing for ${params.jobTitle}. Review and respond here: ${offerUrl}`
+      `Hi ${params.candidateFirst}, you have a job offer from ${COMPANY_NAME} for ${params.jobTitle}. Review and respond here: ${offerUrl}`
     );
   }
 

@@ -10,6 +10,7 @@ import type { TShirtSize } from "@prisma/client";
 import { ClockQrCard } from "./clock-qr-card";
 import { ImportantDatesPanel } from "./important-dates-panel";
 import { EmployeePreferencesSection } from "./employee-preferences-section";
+import { COMPANY_NAME } from "@/lib/branding";
 
 type MeData = {
   id: string;
@@ -170,7 +171,7 @@ export function EmployeeSidebar() {
         <div>
           <p className="text-[12px] font-semibold leading-tight truncate">{fullName}</p>
           <p className="text-[10px] text-muted-foreground truncate">
-            {jobTitle ?? ""}{jobTitle ? " · " : ""}PP Print
+            {jobTitle ?? ""}{jobTitle ? " · " : ""}{COMPANY_NAME}
           </p>
         </div>
 

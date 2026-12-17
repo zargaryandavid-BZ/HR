@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { format } from "date-fns";
+import { COMPANY_NAME } from "@/lib/branding";
 
 export type OfferLetterData = {
   candidateFirst: string;
@@ -105,7 +106,7 @@ export async function generateOfferLetterPdfFromData(data: OfferLetterData): Pro
     color: rgb(0.97, 0.97, 0.97),
   });
   y += 38;
-  centerText("Bazaar Printing", 14, fontBold);
+  centerText(COMPANY_NAME, 14, fontBold);
   centerText("HR Department", 10);
   y -= 6;
   centerText("OFFER LETTER", 12, fontBold);

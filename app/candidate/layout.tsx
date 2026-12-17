@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
+import { COMPANY_NAME } from "@/lib/branding";
 
 export const metadata: Metadata = {
-  title: "Job Offer — Bazaar Printing",
+  title: `Job Offer — ${COMPANY_NAME}`,
 };
 
 export default function CandidateLayout({ children }: { children: React.ReactNode }) {

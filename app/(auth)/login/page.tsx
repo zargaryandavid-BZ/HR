@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ErrorMessage } from "@/components/shared/page-header";
+import { HR_APP_NAME } from "@/lib/branding";
 
 type MeResponse = {
   role: "SUPER_ADMIN" | "HR_ADMIN" | "MANAGER" | "EMPLOYEE";
@@ -77,7 +78,7 @@ function LoginForm() {
     <div className="flex h-dvh items-center justify-center overflow-y-auto bg-muted/40 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Bazaar Printing HR</CardTitle>
+          <CardTitle className="text-2xl">{HR_APP_NAME}</CardTitle>
           <CardDescription>Sign in to your account</CardDescription>
         </CardHeader>
         <form action={formAction}>

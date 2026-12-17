@@ -1,5 +1,6 @@
 import { ClockStationClient } from "@/components/timesheet/clock-station-client";
 import { LiveClock } from "@/components/timesheet/live-clock";
+import { COMPANY_NAME } from "@/lib/branding";
 
 /**
  * Standalone clock station for a shared tablet — no sidebar.
@@ -14,7 +15,7 @@ export default function ClockStationPage() {
             B
           </div>
           <div>
-            <p className="text-lg font-semibold leading-tight">Bazaar Printing</p>
+            <p className="text-lg font-semibold leading-tight">{COMPANY_NAME}</p>
             <p className="text-sm text-white/80">Clock Station</p>
           </div>
         </div>

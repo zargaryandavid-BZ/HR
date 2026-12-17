@@ -16,6 +16,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { COMPANY_NAME, HR_APP_NAME } from "@/lib/branding";
 
 type Offer = {
   id: string;
@@ -137,7 +138,7 @@ export default function CandidateOfferPage({
           <div className="inline-flex items-center justify-center w-12 h-12 bg-blue-600 rounded-xl mb-3">
             <Briefcase className="h-6 w-6 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-800">Bazaar Printing</h1>
+          <h1 className="text-2xl font-bold text-slate-800">{COMPANY_NAME}</h1>
           <p className="text-muted-foreground text-sm">Job Offer Letter</p>
         </div>
 
@@ -150,7 +151,7 @@ export default function CandidateOfferPage({
               </p>
               <p className="text-sm text-slate-700 leading-relaxed">
                 We are pleased to offer you the following position at{" "}
-                <strong>Bazaar Printing</strong>. Please review the details below and let us know
+                <strong>{COMPANY_NAME}</strong>. Please review the details below and let us know
                 your decision.
               </p>
             </div>
@@ -278,7 +279,7 @@ export default function CandidateOfferPage({
         )}
 
         <p className="text-center text-xs text-muted-foreground">
-          Bazaar Printing HR — This link is private and unique to you.
+          {HR_APP_NAME} — This link is private and unique to you.
         </p>
       </div>
 
