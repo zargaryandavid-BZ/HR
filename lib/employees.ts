@@ -27,7 +27,7 @@ export async function createEmployee(
 ) {
   const tempPassword = generateTempPassword();
   const qrCodeToken = randomUUID();
-  const fullName = `${input.firstName} ${input.lastName}`;
+  const fullName = `${input.firstName.trim()} ${input.lastName.trim()}`;
   const workEmail = input.workEmail.trim().toLowerCase();
 
   const scheduleConfig = input.scheduleConfig as Prisma.InputJsonValue;
@@ -56,9 +56,9 @@ export async function createEmployee(
       const newEmployee = await tx.employee.create({
         data: {
           employeeNumber,
-          firstName: input.firstName,
-          lastName: input.lastName,
-          preferredName: input.preferredName || null,
+          firstName: input.firstName.trim(),
+          lastName: input.lastName.trim(),
+          preferredName: input.preferredName?.trim() || null,
           personalEmail: input.personalEmail || null,
           workEmail,
           phone: input.phone || null,

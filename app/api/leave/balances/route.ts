@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
+import { HOURS_PER_WORK_DAY } from "@/lib/accrual/constants";
+import { getRemainingAccruedHours } from "@/lib/accrual/leave-validation";
 
 /** Returns all employees with their leave balances for all active leave types */
 export async function GET() {
@@ -26,6 +28,7 @@ export async function GET() {
               allowance: true,
               usedDays: true,
               pendingDays: true,
+              balanceHours: true,
             },
           },
         },
@@ -41,14 +44,28 @@ export async function GET() {
       const balancesByType = Object.fromEntries(
         leaveTypes.map((lt) => {
           const bal = emp.leaveBalances.find((b) => b.leaveTypeId === lt.id);
+          // PTO and sick leave accrue in hours: balanceHours is the source of truth
+          // (the employee portal and leave validation read it), not the legacy
+          // day allowance, which can hold a stale lump-sum value.
+          const isAccrued =
+            lt.accrualType === "ACCRUED" && (lt.slug === "pto" || lt.slug === "sick");
+          const usedDays = bal?.usedDays ?? 0;
+          const pendingDays = bal?.pendingDays ?? 0;
+          const allowance = isAccrued
+            ? (bal?.balanceHours ?? 0) / HOURS_PER_WORK_DAY
+            : (bal?.allowance ?? lt.defaultDays);
+          const remainingDays = isAccrued
+            ? (bal ? getRemainingAccruedHours(bal) : 0) / HOURS_PER_WORK_DAY
+            : allowance - usedDays;
           return [
             lt.id,
             {
               balanceId: bal?.id ?? null,
-              allowance: bal?.allowance ?? lt.defaultDays,
-              usedDays: bal?.usedDays ?? 0,
-              pendingDays: bal?.pendingDays ?? 0,
-              remainingDays: (bal?.allowance ?? lt.defaultDays) - (bal?.usedDays ?? 0),
+              allowance: Math.round(allowance * 100) / 100,
+              usedDays,
+              pendingDays,
+              remainingDays: Math.round(remainingDays * 100) / 100,
+              isAccrued,
             },
           ];
         })

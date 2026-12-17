@@ -29,7 +29,13 @@ function shouldUseUtcCalendar(value: Date | string, date: Date): boolean {
   if (typeof value === "string" && /T12:00:00/.test(value)) {
     return true;
   }
-  return date.getUTCHours() === 12 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0;
+  if (date.getUTCMinutes() !== 0 || date.getUTCSeconds() !== 0 || date.getUTCMilliseconds() !== 0) {
+    return false;
+  }
+  // Calendar dates are stored either at UTC noon (parseFormDate) or at UTC
+  // midnight (older records / Prisma @db.Date). Read both by their UTC day,
+  // otherwise midnight UTC shows as the previous day in US time zones.
+  return date.getUTCHours() === 12 || date.getUTCHours() === 0;
 }
 
 function toCalendarDate(value: Date | string): Date {

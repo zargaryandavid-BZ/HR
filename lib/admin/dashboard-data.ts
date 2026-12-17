@@ -7,6 +7,7 @@ import {
 import { prisma, hasOffboardingModels } from "@/lib/prisma";
 import { getWriteUpAcknowledgedAt } from "@/lib/writeups/constants";
 import { countImportantDatesTodayOrTomorrow } from "@/lib/admin/important-dates";
+import { outstandingDocumentAssignmentWhere } from "@/lib/individual-settings/documents";
 import {
   countExpiringIdentityDocuments,
   getExpiringIdentityDocuments,
@@ -88,13 +89,10 @@ export async function fetchAdminDashboardData(viewMonth: Date) {
     prisma.leaveRequest.count({ where: { status: "PENDING" } }),
     prisma.writeUp.count({ where: unacknowledgedWriteUpWhere }),
     prisma.documentAssignment.count({
-      where: {
-        signedAt: null,
-        hrApprovedAt: null,
-      },
+      where: outstandingDocumentAssignmentWhere,
     }),
     prisma.documentAssignment.findFirst({
-      where: { signedAt: null },
+      where: outstandingDocumentAssignmentWhere,
       orderBy: { assignedAt: "asc" },
       select: { assignedAt: true },
     }),
@@ -145,10 +143,7 @@ export async function fetchAdminDashboardData(viewMonth: Date) {
       orderBy: { startDate: "asc" },
     }),
     prisma.documentAssignment.findMany({
-      where: {
-        signedAt: null,
-        hrApprovedAt: null,
-      },
+      where: outstandingDocumentAssignmentWhere,
       include: {
         employee: { select: { id: true, firstName: true, lastName: true } },
         sop: { select: { title: true } },
@@ -162,7 +157,8 @@ export async function fetchAdminDashboardData(viewMonth: Date) {
 
   const inactiveEmployees = totalEmployees - activeEmployees;
   const pendingApprovalsTotal = pendingLeaveCount + pendingWriteUpsCount;
-  const attentionCount = pendingLeaveCount + pendingWriteUpsCount;
+  // Things HR must act on: approvals plus IDs expired or expiring within 30 days
+  const attentionCount = pendingLeaveCount + pendingWriteUpsCount + expiringDocumentsCount;
   const earliestReturn = onLeaveTodayRequests[0]?.endDate ?? null;
 
   return {

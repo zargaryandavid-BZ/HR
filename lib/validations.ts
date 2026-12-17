@@ -108,15 +108,15 @@ const personalInfoFields = {
 };
 
 const baseEmployeeFormSchema = z.object({
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
-  preferredName: z.string().optional(),
+  firstName: z.string().trim().min(1, "First name is required"),
+  lastName: z.string().trim().min(1, "Last name is required"),
+  preferredName: z.string().trim().optional(),
   personalEmail: z.string().email().optional().or(z.literal("")),
   workEmail: z.string().email("Valid work email is required"),
   phone: employeePhoneSchema,
   departmentId: z.string().min(1, "Department is required"),
   positionId: z.string().optional(),
-  jobTitle: z.string().min(1, "Job title is required"),
+  jobTitle: z.string().trim().min(1, "Job title is required"),
   employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT"], {
     required_error: "Employment type is required",
   }),

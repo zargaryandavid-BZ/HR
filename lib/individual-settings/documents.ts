@@ -7,6 +7,18 @@ import type { DocumentSignStepConfig } from "@/lib/onboarding/types";
 
 const activeDocFilter = { isActive: true, status: "ACTIVE" as const };
 
+/**
+ * Prisma filter for sent onboarding documents still waiting on HR confirmation
+ * for active employees. Same rule as getMissingSignedDocumentCounts, so the
+ * dashboard and the employee list report the same number.
+ */
+export const outstandingDocumentAssignmentWhere = {
+  sentAt: { not: null },
+  hrApprovedAt: null,
+  sop: activeDocFilter,
+  employee: { status: "ACTIVE" as const },
+};
+
 const sopInclude = {
   positionLinks: {
     include: {

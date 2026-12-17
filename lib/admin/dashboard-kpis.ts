@@ -1,5 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { outstandingDocumentAssignmentWhere } from "@/lib/individual-settings/documents";
 
 /** Prisma filter matching unacknowledged write-ups */
 const unacknowledgedWriteUpWhere = {
@@ -46,13 +47,10 @@ export async function fetchAdminDashboardKpis() {
     prisma.leaveRequest.count({ where: { status: "PENDING" } }),
     prisma.writeUp.count({ where: unacknowledgedWriteUpWhere }),
     prisma.documentAssignment.count({
-      where: {
-        signedAt: null,
-        hrApprovedAt: null,
-      },
+      where: outstandingDocumentAssignmentWhere,
     }),
     prisma.documentAssignment.findFirst({
-      where: { signedAt: null },
+      where: outstandingDocumentAssignmentWhere,
       orderBy: { assignedAt: "asc" },
       select: { assignedAt: true },
     }),

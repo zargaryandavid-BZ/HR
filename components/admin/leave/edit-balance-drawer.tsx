@@ -17,6 +17,8 @@ type BalanceEntry = {
   usedDays: number;
   pendingDays: number;
   remainingDays: number;
+  /** PTO/sick: earned from hours worked, adjusted through the Accrual drawer */
+  isAccrued?: boolean;
 };
 
 type Employee = {
@@ -101,16 +103,21 @@ export function EditBalanceDrawer({ employee, leaveTypes, open, onOpenChange }: 
           {leaveTypes.map((lt) => {
             const edit = edits[lt.id] ?? { allowance: lt.defaultDays, usedDays: 0 };
             const remaining = edit.allowance - edit.usedDays;
+            const isAccrued = employee.balances[lt.id]?.isAccrued ?? false;
             return (
               <div key={lt.id} className="rounded-md border p-3 space-y-3">
                 <p className="font-medium text-sm">{lt.name}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Total Allowance</Label>
+                    <Label className="text-xs">
+                      {isAccrued ? "Earned (days)" : "Total Allowance"}
+                    </Label>
                     <Input
                       type="number"
                       min={0}
                       value={edit.allowance}
+                      disabled={isAccrued}
+                      title={isAccrued ? "Earned from hours worked. Use Accrual to adjust." : undefined}
                       onChange={(e) =>
                         setEdits((prev) => ({
                           ...prev,
@@ -134,6 +141,11 @@ export function EditBalanceDrawer({ employee, leaveTypes, open, onOpenChange }: 
                     />
                   </div>
                 </div>
+                {isAccrued ? (
+                  <p className="text-xs text-muted-foreground">
+                    Earned from hours worked. Use the Accrual button to add or remove hours.
+                  </p>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   Remaining after save:{" "}
                   <span className="font-medium">{formatLeaveBalanceValue(remaining)}</span> days

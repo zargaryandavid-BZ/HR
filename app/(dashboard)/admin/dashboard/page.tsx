@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth";
 import { fetchAdminDashboardData } from "@/lib/admin/dashboard-data";
-import { formatHeaderDate, parseViewMonth } from "@/lib/admin/dashboard-utils";
+import { parseViewMonth } from "@/lib/admin/dashboard-utils";
+import { COMPANY_TIME_ZONE } from "@/lib/time/company-time";
 import { KpiCards } from "@/components/admin/dashboard/kpi-cards";
 import { OnboardingInProgressCard } from "@/components/admin/dashboard/onboarding-card";
 import { ImportantDatesCard } from "@/components/admin/dashboard/important-dates-card";
@@ -10,6 +11,33 @@ import { ExpiringDocumentsCard } from "@/components/admin/dashboard/expiring-doc
 import { OffboardingInProgressCard } from "@/components/admin/dashboard/offboarding-card";
 import { RecentWriteUpsCard } from "@/components/admin/dashboard/recent-writeups-card";
 import { UnsignedDocumentsCard } from "@/components/admin/dashboard/unsigned-documents-card";
+
+/** Greeting for the company-timezone time of day (the server itself runs in UTC) */
+function greetingFor(date: Date): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: COMPANY_TIME_ZONE,
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(date)
+  );
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+/** "Wednesday, Dec 16 2026" in the company timezone */
+function formatCompanyHeaderDate(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: COMPANY_TIME_ZONE,
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("weekday")}, ${get("month")} ${get("day")} ${get("year")}`;
+}
 
 type PageProps = {
   searchParams: Promise<{ month?: string }>;
@@ -35,10 +63,10 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
     <div className="space-y-6">
       <div className="mb-2">
         <h1 className="text-2xl font-bold tracking-tight">
-          Good morning, {firstName}
+          {greetingFor(today)}, {firstName}
         </h1>
         <p className="mt-1 text-muted-foreground">
-          {formatHeaderDate(today)}
+          {formatCompanyHeaderDate(today)}
           {data.nearTermImportantDatesCount > 0 ? (
             <>
               {" "}

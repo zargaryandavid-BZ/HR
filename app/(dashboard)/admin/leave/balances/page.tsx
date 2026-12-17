@@ -19,6 +19,7 @@ type BalanceEntry = {
   usedDays: number;
   pendingDays: number;
   remainingDays: number;
+  isAccrued?: boolean;
 };
 
 type EmployeeBalance = {
