@@ -1,12 +1,19 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { getSession, isManagerOrAbove } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { createDeviceToken, DEVICE_TOKEN_TTL_SECONDS, verifyDeviceToken } from "@/lib/time/kiosk-tokens";
+import {
+  createDeviceToken,
+  createTabletToken,
+  DEVICE_TOKEN_TTL_SECONDS,
+  verifyDeviceToken,
+  verifyTabletToken,
+} from "@/lib/time/kiosk-tokens";
 
 /**
  * Approved Clock Station tablets.
  *
- * A browser is approved by opening the tablet link a manager copied (its
+ * A browser is approved by opening the company's short tablet link
+ * (/clock-station/<code>), the long tablet link a manager copied (its
  * ?key=), or by opening the Clock Station once while a manager is signed in;
  * after that it works with nobody signed in. Without this, anyone on
  * the internet could clock employees in by guessing their employee ID.
@@ -15,6 +22,7 @@ const DEVICE_COOKIE = "kiosk_device";
 
 /** The manager who approved this tablet, if they still have that right */
 async function getApprovedBy(token: string | undefined): Promise<string | null> {
+  if (token && verifyTabletToken(token)) return "tablet-link";
   const userId = token && verifyDeviceToken(token);
   if (!userId) return null;
 
@@ -42,7 +50,9 @@ export async function getKioskApprover(req: NextRequest, linkKey?: string): Prom
 
 /** Remember this browser as an approved Clock Station */
 export function setDeviceCookie(res: NextResponse, approvedBy: string): void {
-  res.cookies.set(DEVICE_COOKIE, createDeviceToken(approvedBy), {
+  // Renewing a short-link tablet keeps it a short-link tablet
+  const token = approvedBy === "tablet-link" ? createTabletToken() : createDeviceToken(approvedBy);
+  res.cookies.set(DEVICE_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
