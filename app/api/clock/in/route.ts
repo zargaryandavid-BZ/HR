@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
         return apiError("Already clocked in", "You are already clocked in", 409);
       }
 
-      // 2. Completed entry from today — re-open it, record gap as a REST break
+      // 2. Completed entry from today — re-open it, record gap as an unpaid (MEAL) break
       const todayEntry = await prisma.timeEntry.findFirst({
         where: {
           employeeId: session.employeeId,
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
           await tx.breakEntry.create({
             data: {
               timeEntryId: todayEntry.id,
-              breakType: "REST",
+              breakType: "MEAL",
               startedAt: todayEntry.clockOut!,
               endedAt: now,
               durationMin: gapMinutes,

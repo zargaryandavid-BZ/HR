@@ -8,6 +8,7 @@ import {
   type TimeSlot,
   type WeekdayKey,
 } from "@/lib/schedule";
+import { companyDayOfWeek } from "@/lib/time/company-time";
 
 export type DayBreakSchedule = {
   weekday: WeekdayKey;
@@ -91,9 +92,9 @@ export function parseWeekdayParam(value: string | null | undefined): WeekdayKey 
   return WEEKDAY_PARAM_MAP[value.trim().toLowerCase()] ?? null;
 }
 
-/** Get today's weekday key */
-export function getTodayWeekday(): WeekdayKey {
-  return JS_DAY_TO_WEEKDAY[new Date().getDay()];
+/** Get today's weekday key in the company timezone (servers run in UTC) */
+export function getTodayWeekday(date: Date = new Date()): WeekdayKey {
+  return JS_DAY_TO_WEEKDAY[companyDayOfWeek(date)];
 }
 
 /** Resolve custom schedule config from stored JSON */

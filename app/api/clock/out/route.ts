@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { getEmployeeSession } from "@/lib/employee-session";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { triggerAccrualForClockOut } from "@/lib/time/accrual-trigger";
@@ -46,12 +47,9 @@ export async function POST(req: NextRequest) {
 
       const clockOut = new Date();
 
-      // Subtract all completed break time so re-clock gaps don't inflate hours worked
-      const totalBreakMs = entry.breaks
-        .filter((b) => b.endedAt)
-        .reduce((sum, b) => sum + (b.durationMin ?? 0) * 60 * 1000, 0);
-      const rawMs = clockOut.getTime() - entry.clockIn.getTime();
-      const hoursWorked = Math.max(0, (rawMs - totalBreakMs) / 3_600_000);
+      // Read again: an open break was just closed above
+      const breaks = await prisma.breakEntry.findMany({ where: { timeEntryId: entry.id } });
+      const hoursWorked = calculatePaidHours(entry.clockIn, clockOut, breaks);
 
       const updated = await prisma.timeEntry.update({
         where: { id: entry.id },

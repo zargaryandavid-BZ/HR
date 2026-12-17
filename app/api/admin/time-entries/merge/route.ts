@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { requireRole } from "@/lib/auth";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 
@@ -7,9 +8,9 @@ import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
  *
  * Finds all employees who have more than one TimeEntry on the same calendar day
  * (UTC date), then merges each group into the earliest entry:
- *  - The time gaps between consecutive clock-out / clock-in are recorded as REST breaks
+ *  - The time gaps between consecutive clock-out / clock-in are recorded as unpaid (MEAL) breaks
  *  - All BreakEntry rows from duplicate entries are re-parented to the canonical entry
- *  - hoursWorked is recalculated as (wall-clock span) minus (all completed break minutes)
+ *  - hoursWorked is recalculated as (wall-clock span) minus unpaid (MEAL) break minutes
  *  - Duplicate TimeEntry rows are deleted
  */
 export async function POST() {
@@ -43,14 +44,14 @@ export async function POST() {
 
       await prisma.$transaction(async (tx) => {
         for (const dup of duplicates) {
-          // Record the gap between the previous clockOut and this clockIn as a REST break
+          // Record the gap between the previous clockOut and this clockIn as an unpaid break
           if (currentCanonicalClockOut && dup.clockIn > currentCanonicalClockOut) {
             const gapMin =
               (dup.clockIn.getTime() - currentCanonicalClockOut.getTime()) / 60_000;
             await tx.breakEntry.create({
               data: {
                 timeEntryId: canonical.id,
-                breakType: "REST",
+                breakType: "MEAL",
                 startedAt: currentCanonicalClockOut,
                 endedAt: dup.clockIn,
                 durationMin: gapMin,
@@ -65,6 +66,12 @@ export async function POST() {
               data: { timeEntryId: canonical.id },
             });
           }
+
+          // Keep Clock Station photos: deleting the duplicate would delete them too
+          await tx.kioskEvent.updateMany({
+            where: { timeEntryId: dup.id },
+            data: { timeEntryId: canonical.id },
+          });
 
           // Advance the running clockOut to the duplicate's clockOut (if later)
           if (dup.clockOut) {
@@ -87,18 +94,9 @@ export async function POST() {
         });
 
         // Recalculate hoursWorked
-        const totalBreakMs = consolidatedBreaks
-          .filter((b) => b.endedAt)
-          .reduce((sum, b) => sum + (b.durationMin ?? 0) * 60_000, 0);
-
-        const hoursWorked =
-          currentCanonicalClockOut
-            ? Math.max(
-                0,
-                (currentCanonicalClockOut.getTime() - canonical.clockIn.getTime() - totalBreakMs) /
-                  3_600_000
-              )
-            : null;
+        const hoursWorked = currentCanonicalClockOut
+          ? calculatePaidHours(canonical.clockIn, currentCanonicalClockOut, consolidatedBreaks)
+          : null;
 
         const newStatus = currentCanonicalClockOut
           ? canonical.status === "APPROVED"

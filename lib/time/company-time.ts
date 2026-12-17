@@ -103,6 +103,18 @@ export function companyDateRange(from: string, to: string): { start: Date; end: 
   return { start, end };
 }
 
+/** Minutes since midnight on the company wall clock */
+export function companyMinutesOfDay(date: Date): number {
+  const p = zonedParts(date);
+  return p.hour * 60 + p.minute;
+}
+
+/** Day of the week in the company timezone (0 = Sunday) */
+export function companyDayOfWeek(date: Date): number {
+  const p = zonedParts(date);
+  return new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+}
+
 const timeFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: COMPANY_TIME_ZONE,
   hour: "numeric",

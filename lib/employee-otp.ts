@@ -10,9 +10,9 @@ export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_SENDS_PER_WINDOW = 3;
 export const OTP_SEND_WINDOW_MINUTES = 15;
 
-/** Generate a 6-digit code from a cryptographically secure source */
-export function generateOtpCode(): string {
-  return String(randomInt(100000, 1000000));
+/** Generate a code from a cryptographically secure source; never starts with 0 */
+export function generateOtpCode(digits: number): string {
+  return String(randomInt(10 ** (digits - 1), 10 ** digits));
 }
 
 /** Compare two codes in constant time */

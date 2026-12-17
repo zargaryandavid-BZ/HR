@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { requireRole } from "@/lib/auth";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 
@@ -84,17 +85,13 @@ export async function PATCH(
         }
       }
 
-      // Recalculate hoursWorked subtracting all completed breaks after mutations
+      // Recalculate hoursWorked after break changes
       let hoursWorked = existing.hoursWorked;
       if (clockOut) {
         const updatedBreaks = await tx.breakEntry.findMany({
           where: { timeEntryId: id },
         });
-        const totalBreakMin = updatedBreaks
-          .filter((b) => b.endedAt != null)
-          .reduce((sum, b) => sum + (b.durationMin ?? 0), 0);
-        const rawMs = clockOut.getTime() - clockIn.getTime();
-        hoursWorked = Math.max(0, (rawMs - totalBreakMin * 60_000) / 3_600_000);
+        hoursWorked = calculatePaidHours(clockIn, clockOut, updatedBreaks);
       }
 
       const updated = await tx.timeEntry.update({

@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { getEmployeeSession } from "@/lib/employee-session";
+import { createQrToken, QR_TOKEN_TTL_SECONDS } from "@/lib/time/kiosk-tokens";
 
-/** Returns the employee's QR token and latest clock event */
+/** Returns a short-lived Clock Station QR code and the employee's current clock state */
 export async function GET() {
   try {
     const session = await getEmployeeSession();
@@ -10,9 +11,12 @@ export async function GET() {
 
     const employee = await prisma.employee.findUnique({
       where: { id: session.employeeId },
-      select: { qrCodeToken: true, employeeNumber: true },
+      select: { id: true, employeeNumber: true, status: true },
     });
     if (!employee) return apiError("Not found", "Employee not found", 404);
+    if (employee.status !== "ACTIVE") {
+      return apiError("Inactive", "Your employee account is no longer active", 403);
+    }
 
     const openEntry = await prisma.timeEntry.findFirst({
       where: {
@@ -23,11 +27,11 @@ export async function GET() {
       select: { status: true, clockIn: true },
     });
 
-    return Response.json(
+    const response = Response.json(
       apiSuccess({
-        qrCodeToken: employee.qrCodeToken,
+        token: createQrToken(employee.id),
+        ttlSeconds: QR_TOKEN_TTL_SECONDS,
         employeeNumber: employee.employeeNumber,
-        appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
         clockStatus: openEntry
           ? {
               type: openEntry.status === "ON_BREAK" ? "ON_BREAK" : "CLOCKED_IN",
@@ -36,6 +40,8 @@ export async function GET() {
           : null,
       })
     );
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   } catch {
     return apiError("Server error", "Failed to fetch QR data", 500);
   }

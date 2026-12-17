@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { requireRole } from "@/lib/auth";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
@@ -72,6 +73,18 @@ export async function GET(req: NextRequest) {
           },
         },
         breaks: true,
+        kioskEvents: {
+          select: {
+            id: true,
+            action: true,
+            method: true,
+            hasPhoto: true,
+            needsReview: true,
+            reviewedAt: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "asc" },
+        },
       },
       orderBy: { clockIn: "desc" },
       take: 200,
@@ -134,10 +147,7 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    const totalBreakMinutes = breakRows.reduce((sum, brk) => sum + (brk.durationMin ?? 0), 0);
-    const hoursWorked = clockOut
-      ? Math.max(0, (clockOut.getTime() - clockIn.getTime() - totalBreakMinutes * 60_000) / 3_600_000)
-      : null;
+    const hoursWorked = clockOut ? calculatePaidHours(clockIn, clockOut, breakRows) : null;
     const status = clockOut
       ? "COMPLETED"
       : breakRows.some((b) => b.endedAt == null)

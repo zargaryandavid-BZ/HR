@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import QRCode from "qrcode";
-import { format } from "date-fns";
 import { formatDisplayDate } from "@/lib/dates";
 import { Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { TShirtSize } from "@prisma/client";
+import { ClockQrCard } from "./clock-qr-card";
 import { ImportantDatesPanel } from "./important-dates-panel";
 import { EmployeePreferencesSection } from "./employee-preferences-section";
 
@@ -52,15 +50,6 @@ type MeData = {
   // Preferences
   tshirtSize?: string | null;
   allergyInfo?: string | null;
-  // QR
-  qrCodeToken?: string | null;
-};
-
-type QrData = {
-  qrCodeToken: string | null;
-  employeeNumber: string | null;
-  appUrl: string;
-  clockStatus: { type: "CLOCK_IN" | "CLOCK_OUT"; timestamp: string } | null;
 };
 
 const EMPLOYMENT_TYPE_LABEL: Record<string, string> = {
@@ -119,8 +108,6 @@ function SectionLabel({ label, first = false }: { label: string; first?: boolean
 
 /** Sidebar: QR code card + expanded personal info with 4 sub-sections */
 export function EmployeeSidebar() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [personalVisible, setPersonalVisible] = useState(true);
 
   const { data: me, isLoading: meLoading } = useQuery<MeData>({
@@ -132,67 +119,7 @@ export function EmployeeSidebar() {
     },
   });
 
-  const { data: qrData } = useQuery<QrData>({
-    queryKey: ["employee-qr"],
-    queryFn: async () => {
-      const res = await fetch("/api/employee/qr");
-      const json = await res.json();
-      return json.data;
-    },
-  });
-
-  useEffect(() => {
-    if (!qrData?.qrCodeToken) return;
-    const url = `${qrData.appUrl}/kiosk/scan?token=${qrData.qrCodeToken}`;
-    QRCode.toDataURL(url, { width: 136, margin: 1 })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(null));
-  }, [qrData]);
-
-  const clockStatus = qrData?.clockStatus;
-  const isClockedIn = clockStatus?.type === "CLOCK_IN";
-  const clockTime = clockStatus?.timestamp
-    ? format(new Date(clockStatus.timestamp), "h:mm a")
-    : null;
-
   const fullName = me ? `${me.preferredName ?? me.firstName} ${me.lastName}` : "";
-
-  function handleSaveQr() {
-    if (!qrDataUrl) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = 180; canvas.height = 200;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const img = new Image();
-    img.onload = () => {
-      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 180, 200);
-      ctx.drawImage(img, 22, 8, 136, 136);
-      ctx.fillStyle = "#111"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(fullName, 90, 162);
-      ctx.font = "10px sans-serif"; ctx.fillStyle = "#666";
-      ctx.fillText("Pixel Press Print Inc", 90, 176);
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `${fullName.replace(/\s/g, "-")}-qr.png`;
-        a.click();
-      });
-    };
-    img.src = qrDataUrl;
-  }
-
-  function handlePrintQr() {
-    if (!qrDataUrl) return;
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.write(`
-      <html><head><title>QR Code — ${fullName}</title>
-      <style>body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif}
-      img{width:200px;height:200px} p{margin:8px 0 0;font-size:13px;font-weight:600}</style></head>
-      <body><img src="${qrDataUrl}"/><p>${fullName}</p><script>window.onload=()=>window.print()</script></body></html>
-    `);
-  }
 
   if (meLoading) {
     return (
@@ -238,33 +165,7 @@ export function EmployeeSidebar() {
     <aside className="w-[260px] shrink-0 space-y-3">
       {/* QR Card */}
       <div className="bg-white rounded-xl border p-3 space-y-2">
-        {isClockedIn && (
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="h-2 w-2 rounded-full bg-green-500" />
-            <span className="text-green-700">
-              Clocked IN{clockTime ? ` since ${clockTime}` : ""}
-            </span>
-          </div>
-        )}
-
-        {qrData?.employeeNumber && (
-          <div className="text-center">
-            <span className="font-mono text-[13px] font-bold tracking-widest text-slate-800">
-              {String(qrData.employeeNumber).padStart(6, "0")}
-            </span>
-          </div>
-        )}
-
-        <div className="flex justify-center">
-          {qrDataUrl ? (
-            <img src={qrDataUrl} alt="Your QR code" width={136} height={136} />
-          ) : (
-            <div className="w-[136px] h-[136px] bg-muted rounded flex items-center justify-center text-xs text-muted-foreground">
-              No QR code
-            </div>
-          )}
-        </div>
-        <canvas ref={canvasRef} className="hidden" />
+        <ClockQrCard />
 
         <div>
           <p className="text-[12px] font-semibold leading-tight truncate">{fullName}</p>
@@ -272,13 +173,6 @@ export function EmployeeSidebar() {
             {jobTitle ?? ""}{jobTitle ? " · " : ""}PP Print
           </p>
         </div>
-
-        {qrDataUrl && (
-          <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" className="flex-1 text-xs h-7" onClick={handleSaveQr}>Save</Button>
-            <Button size="sm" variant="outline" className="flex-1 text-xs h-7" onClick={handlePrintQr}>Print</Button>
-          </div>
-        )}
 
         {/* Important dates trigger */}
         <div className="border-t pt-2 -mx-1 px-1">

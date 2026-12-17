@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
-import { calculateHours } from "@/lib/time/hours-worked";
+import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { triggerAccrualForClockOut } from "@/lib/time/accrual-trigger";
 import { withClockLock } from "@/lib/time/clock-lock";
 
@@ -83,12 +83,7 @@ export async function POST(req: NextRequest) {
         const allBreaks = await prisma.breakEntry.findMany({
           where: { timeEntryId: openEntry.id },
         });
-        const totalBreakMs = allBreaks.reduce((s, b) => {
-          if (!b.endedAt) return s;
-          return s + (b.durationMin ?? 0) * 60000;
-        }, 0);
-        const rawMs = clockOut.getTime() - openEntry.clockIn.getTime();
-        const hoursWorked = Math.max(0, (rawMs - totalBreakMs) / 3_600_000);
+        const hoursWorked = calculatePaidHours(openEntry.clockIn, clockOut, allBreaks);
 
         await prisma.timeEntry.update({
           where: { id: openEntry.id },

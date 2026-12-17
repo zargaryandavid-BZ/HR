@@ -294,6 +294,7 @@ model Employee {
 
   user              User?
   timeEntries       TimeEntry[]
+  kioskEvents       KioskEvent[]
   leaveRequests     LeaveRequest[]
   leaveBalances     LeaveBalance[]
   individualHolidays Holiday[] @relation("EmployeeHoliday")
@@ -444,6 +445,7 @@ model TimeEntry {
   clockInMethod  ClockMethod     @default(PORTAL)
   clockOutMethod ClockMethod?
   breaks         BreakEntry[]
+  kioskEvents    KioskEvent[]
   date           DateTime        @default(dbgenerated("now()"))
   notes          String?
   approvedById   String?
@@ -453,6 +455,31 @@ model TimeEntry {
 
   @@index([employeeId, clockIn])
   @@index([status])
+}
+
+/// One Clock Station action, with the photo taken by the tablet as proof of presence
+model KioskEvent {
+  id           String      @id @default(cuid())
+  timeEntryId  String
+  timeEntry    TimeEntry   @relation(fields: [timeEntryId], references: [id], onDelete: Cascade)
+  employeeId   String
+  employee     Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// CLOCK_IN, CLOCK_OUT, BREAK_START_REST, BREAK_START_MEAL or BREAK_END
+  action       String
+  /// QR_SCAN (phone code) or KIOSK (typed employee ID)
+  method       ClockMethod
+  /// JPEG, removed after the retention period
+  photo        Bytes?
+  hasPhoto     Boolean     @default(false)
+  /// Set when the ID was typed, no photo could be taken, or the phone hid the face
+  needsReview  Boolean     @default(false)
+  reviewedAt   DateTime?
+  reviewedById String?
+  createdAt    DateTime    @default(now())
+
+  @@index([timeEntryId])
+  @@index([employeeId, createdAt])
+  @@index([hasPhoto, createdAt])
 }
 
 model BreakEntry {

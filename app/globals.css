@@ -21,6 +21,28 @@
   --color-input: oklch(0.922 0 0);
   --color-ring: oklch(0.45 0.15 250);
   --radius: 0.5rem;
+  /* Clock Station "Look at the camera": one blink per countdown second, text readable throughout */
+  --animate-attention: attention 1s steps(1, end) infinite;
+  --animate-attention-border: attention-border 1s steps(1, end) infinite;
+
+  @keyframes attention {
+    0% {
+      background-color: #facc15;
+      color: #0f172a;
+    }
+    50% {
+      background-color: #0f6e56;
+      color: #ffffff;
+    }
+  }
+  @keyframes attention-border {
+    0% {
+      border-color: #facc15;
+    }
+    50% {
+      border-color: #0f6e56;
+    }
+  }
 }
 
 @layer base {

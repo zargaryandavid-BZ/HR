@@ -6,6 +6,7 @@ import { apiSuccess, apiError, getPaginationParams, apiAuthErrorResponse } from 
 import { employeeFormSchema } from "@/lib/validations";
 import { createEmployee, buildEmployeeWhereClause } from "@/lib/employees";
 import { employeeListSelect, sanitizeEmployeeResponse } from "@/lib/employees/personal-info";
+import { formatEmployeeName } from "@/lib/utils";
 import { getMissingSignedDocumentCounts } from "@/lib/individual-settings/documents";
 import { getEmployeeIdsWithExpiringDocuments } from "@/lib/identity-documents/service";
 
@@ -31,26 +32,45 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search") ?? undefined;
     const departmentId = searchParams.get("departmentId") ?? undefined;
     const status = searchParams.get("status") ?? undefined;
+    const sort = searchParams.get("sort");
 
     const filters = buildEmployeeWhereClause({ search, departmentId, status });
     // Managers only see their own team (fails closed if they have none)
     const employeeScope = employeeScopeFor(session);
     const where = employeeScope ? { AND: [filters, employeeScope] } : filters;
 
-    const [employees, total, allFilteredEmployees] = await Promise.all([
-      prisma.employee.findMany({
-        where,
-        select: employeeListSelect,
-        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-        skip,
-        take: limit,
-      }),
-      prisma.employee.count({ where }),
-      prisma.employee.findMany({
-        where,
-        select: { id: true, positionId: true, departmentId: true },
-      }),
-    ]);
+    const allFilteredEmployees = await prisma.employee.findMany({
+      where,
+      select: {
+        id: true,
+        positionId: true,
+        departmentId: true,
+        firstName: true,
+        lastName: true,
+        preferredName: true,
+      },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
+    });
+    const total = allFilteredEmployees.length;
+
+    // Sort by the name as displayed (preferred name first), which the database can't order by
+    if (sort === "name_asc" || sort === "name_desc") {
+      const direction = sort === "name_asc" ? 1 : -1;
+      const displayName = (e: (typeof allFilteredEmployees)[number]) =>
+        formatEmployeeName(e.firstName, e.lastName, e.preferredName);
+      allFilteredEmployees.sort(
+        (a, b) =>
+          direction * displayName(a).localeCompare(displayName(b), "en", { sensitivity: "base" })
+      );
+    }
+
+    const pageIds = allFilteredEmployees.slice(skip, skip + limit).map((e) => e.id);
+    const pageEmployees = await prisma.employee.findMany({
+      where: { id: { in: pageIds } },
+      select: employeeListSelect,
+    });
+    const employeesById = new Map(pageEmployees.map((e) => [e.id, e]));
+    const employees = pageIds.flatMap((id) => employeesById.get(id) ?? []);
 
     // #region agent log
     console.log('[debug:employees] prisma query ok, count:', employees.length);

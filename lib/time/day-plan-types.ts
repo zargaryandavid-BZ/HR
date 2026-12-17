@@ -1,0 +1,32 @@
+/** One break in the day plan. All times are company wall-clock "HH:MM" */
+export type DayPlanBreak = {
+  type: "REST" | "MEAL";
+  /** Suggested start; null when the person has no set shift to plan around */
+  time: string | null;
+  /** Legal latest start (meals only) */
+  latest: string | null;
+  minutes: number;
+};
+
+export type DayPlan = {
+  /** Null when no shift is scheduled today */
+  shiftStart: string | null;
+  shiftEnd: string | null;
+  /** Minutes after the scheduled start; negative = early, null = not clocked in or no shift */
+  minutesLate: number | null;
+  breaks: DayPlanBreak[];
+};
+
+/** How the day went, shown at clock-out. Times are company wall-clock "HH:MM" */
+export type DaySummary = {
+  clockIn: string;
+  clockOut: string;
+  /** Negative = came early; null = no shift scheduled */
+  minutesLate: number | null;
+  /** Minutes before the scheduled end; negative = stayed longer, null = no shift scheduled */
+  minutesLeftEarly: number | null;
+  /** Paid */
+  restMinutes: number;
+  /** Unpaid */
+  mealMinutes: number;
+};

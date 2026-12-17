@@ -8,16 +8,24 @@ type SwitchProps = {
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   id?: string;
+  "aria-label"?: string;
 };
 
 /** Toggle switch control */
-export function Switch({ checked, onCheckedChange, disabled, id }: SwitchProps) {
+export function Switch({
+  checked,
+  onCheckedChange,
+  disabled,
+  id,
+  "aria-label": ariaLabel,
+}: SwitchProps) {
   return (
     <button
       id={id}
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Search } from "lucide-react";
+import { ArrowDownAZ, ArrowDownZA, Plus, Search } from "lucide-react";
 import { PageHeader, DataTable, EmptyState } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,7 +62,8 @@ function formatStartDate(startDate: string | null): string {
 export default function EmployeesPage() {
   const [search, setSearch] = useState("");
   const [departmentId, setDepartmentId] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState("ACTIVE");
+  const [nameSort, setNameSort] = useState<"name_asc" | "name_desc">("name_asc");
   const [page, setPage] = useState(1);
   const [statusTarget, setStatusTarget] = useState<Employee | null>(null);
 
@@ -80,9 +81,9 @@ export default function EmployeesPage() {
   });
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["employees", search, departmentId, status, page],
+    queryKey: ["employees", search, departmentId, status, nameSort, page],
     queryFn: async () => {
-      const params = new URLSearchParams({ page: String(page), limit: "20" });
+      const params = new URLSearchParams({ page: String(page), limit: "20", sort: nameSort });
       if (search) params.set("search", search);
       if (departmentId) params.set("departmentId", departmentId);
       if (status) params.set("status", status);
@@ -127,6 +128,7 @@ export default function EmployeesPage() {
       if (status && employees.length === 1 && page > 1) setPage(page - 1);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["employees"] }),
+        queryClient.invalidateQueries({ queryKey: ["employees-count"] }),
         queryClient.invalidateQueries({ queryKey: ["employee", emp.id] }),
       ]);
     },
@@ -274,7 +276,28 @@ export default function EmployeesPage() {
             <thead>
               <tr className="border-b bg-muted/50">
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground">ID</th>
-                <th className="px-4 py-3 text-left font-medium text-muted-foreground">Name</th>
+                <th
+                  className="px-4 py-3 text-left font-medium text-muted-foreground"
+                  aria-sort={nameSort === "name_asc" ? "ascending" : "descending"}
+                >
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    title={nameSort === "name_asc" ? "Sorted A–Z. Click for Z–A" : "Sorted Z–A. Click for A–Z"}
+                    onClick={() => {
+                      setNameSort(nameSort === "name_asc" ? "name_desc" : "name_asc");
+                      setPage(1);
+                    }}
+                  >
+                    Name
+                    {nameSort === "name_asc" ? (
+                      <ArrowDownAZ className="h-4 w-4" />
+                    ) : (
+                      <ArrowDownZA className="h-4 w-4" />
+                    )}
+                    <span className="text-xs">{nameSort === "name_asc" ? "A–Z" : "Z–A"}</span>
+                  </button>
+                </th>
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground">Department</th>
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground">Job Title</th>
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">

@@ -84,7 +84,7 @@ export function AppShell({ children }: AppShellProps) {
     refetchInterval: 60_000,
   });
 
-  /** Resolve inline label counts for nav items */
+  /** Resolve plain (non-alert) counts shown on the right of nav items */
   function getInlineCount(path?: string): number | null {
     if (!path) return null;
     if (path === "/api/employees/count") return employeeCount ?? null;
@@ -176,8 +176,6 @@ export function AppShell({ children }: AppShellProps) {
           const isActive = isNavItemActive(item.href);
           const badgeCount = getBadgeCount(item.badgeCountPath);
           const inlineCount = getInlineCount(item.inlineCountPath);
-          const label =
-            inlineCount !== null ? `${item.label} (${inlineCount})` : item.label;
           return (
             <Link
               key={item.href}
@@ -193,7 +191,20 @@ export function AppShell({ children }: AppShellProps) {
               <Icon className="h-4 w-4 shrink-0" />
               {!collapsed && (
                 <>
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1">{item.label}</span>
+                  {inlineCount !== null && (
+                    <span
+                      title={`${inlineCount} active`}
+                      className={cn(
+                        "ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold",
+                        isActive
+                          ? "bg-white/20 text-primary-foreground"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {inlineCount}
+                    </span>
+                  )}
                   {badgeCount > 0 && (
                     <span
                       className={cn(
@@ -315,16 +326,13 @@ export function AppShell({ children }: AppShellProps) {
                   variant="outline"
                   size="sm"
                   className="hidden sm:flex items-center gap-1.5 text-xs font-medium"
-                  onClick={() =>
-                    window.open(
-                      "/clock-station",
-                      "clock-station",
-                      "width=480,height=780,toolbar=no,menubar=no,scrollbars=no,resizable=yes"
-                    )
-                  }
+                  asChild
                 >
-                  <span>🕐</span>
-                  Clock Station
+                  {/* Named target: reuses the Clock Station tab if it is already open */}
+                  <a href="/clock-station" target="clock-station">
+                    <span>🕐</span>
+                    Clock Station
+                  </a>
                 </Button>
                 <a
                   href="/employee/login"

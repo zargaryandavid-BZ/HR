@@ -17,6 +17,7 @@ import {
 } from "./employee-notifications-panel";
 import { UserCog } from "lucide-react";
 import { EmployeeClockWidget } from "./employee-clock-widget";
+import { EmployeeDayPlan } from "./employee-day-plan";
 import { EmployeeTimeHistory } from "./employee-time-history";
 
 type MeData = {
@@ -95,6 +96,7 @@ export function EmployeeDashboard() {
         {/* Main content */}
         <main className="flex-1 min-w-0 space-y-4">
           <EmployeeClockWidget />
+          <EmployeeDayPlan />
           <EmployeeTimeHistory />
           <OnboardingTasksBanner />
           <EmployeeLeaveSection />

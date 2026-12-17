@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatSecondsAsHm, formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
 import { TimeEntryEditModal } from "./time-entry-edit-modal";
+import { ClockPhotosButton, type KioskEventRow } from "./clock-photos-dialog";
 
 type LiveEmployee = {
   id: string;
@@ -56,6 +57,7 @@ type TimeEntryRow = {
     endedAt: string | null;
     durationMin: number | null;
   }>;
+  kioskEvents?: KioskEventRow[];
 };
 
 type RangeFilter = "today" | "week" | "month" | "custom";
@@ -352,6 +354,7 @@ export function AdminLiveBoard() {
                     <th className="px-4 py-2 font-medium">Clock Out</th>
                     <th className="px-4 py-2 font-medium">Hours</th>
                     <th className="px-4 py-2 font-medium">Break Time</th>
+                    <th className="px-4 py-2 font-medium">Photos</th>
                     <th className="px-4 py-2 font-medium">Status</th>
                     <th className="px-4 py-2 font-medium">Actions</th>
                   </tr>
@@ -359,7 +362,7 @@ export function AdminLiveBoard() {
                 <tbody>
                   {entriesLoading && (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                      <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                         Loading…
                       </td>
                     </tr>
@@ -410,6 +413,12 @@ export function AdminLiveBoard() {
                           })()}
                         </td>
                         <td className="px-4 py-2">
+                          <ClockPhotosButton
+                            events={entry.kioskEvents ?? []}
+                            employeeName={`${entry.employee.firstName} ${entry.employee.lastName}`}
+                          />
+                        </td>
+                        <td className="px-4 py-2">
                           <Badge variant={statusBadgeVariant(entry.status)}>{entry.status}</Badge>
                         </td>
                         <td className="px-4 py-2">
@@ -446,7 +455,7 @@ export function AdminLiveBoard() {
                     ))}
                   {!entriesLoading && entries.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                      <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                         No entries for this period
                       </td>
                     </tr>

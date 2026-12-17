@@ -1,3 +1,22 @@
+type BreakSpan = { breakType: "REST" | "MEAL"; startedAt: Date; endedAt: Date | null };
+
+/** Total minutes of finished breaks of one type */
+export function breakMinutes(breaks: BreakSpan[], type: BreakSpan["breakType"]): number {
+  return breaks.reduce(
+    (sum, b) =>
+      b.breakType === type && b.endedAt ? sum + (b.endedAt.getTime() - b.startedAt.getTime()) / 60_000 : sum,
+    0
+  );
+}
+
+/**
+ * Hours to pay for a shift. Rest breaks are paid, meal breaks are not.
+ * Every place that saves `hoursWorked` must use this.
+ */
+export function calculatePaidHours(clockIn: Date, clockOut: Date, breaks: BreakSpan[]): number {
+  return Math.max(0, calculateHours(clockIn, clockOut) - breakMinutes(breaks, "MEAL") / 60);
+}
+
 /** Calculate total hours worked for a session-based TimeEntry */
 export function calculateHours(clockIn: Date, clockOut: Date): number {
   const ms = clockOut.getTime() - clockIn.getTime();

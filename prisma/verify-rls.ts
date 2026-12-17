@@ -15,6 +15,7 @@ const TABLES = [
   "Employee",
   "GeneratedDocument",
   "Holiday",
+  "KioskEvent",
   "LeaveBalance",
   "LeaveRequest",
   "LeaveType",
