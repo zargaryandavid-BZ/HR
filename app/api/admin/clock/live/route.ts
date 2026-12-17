@@ -1,16 +1,19 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
+import { employeeScopeFor } from "@/lib/manager-scope";
 import { detectAndFlagMissedClockOuts } from "@/lib/time/missed-clockout";
 
 export async function GET() {
   try {
-    await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
+    const session = await requireRole(["HR_ADMIN", "SUPER_ADMIN", "MANAGER"]);
+    // Managers see only their own team (fails closed if they have none)
+    const scope = employeeScopeFor(session);
 
     detectAndFlagMissedClockOuts().catch(console.error);
 
     const employees = await prisma.employee.findMany({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", ...(scope ? { AND: [scope] } : {}) },
       select: {
         id: true,
         firstName: true,

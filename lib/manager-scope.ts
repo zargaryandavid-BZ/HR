@@ -39,3 +39,24 @@ export async function canAccessEmployee(session: AuthUser, employeeId: string): 
   });
   return match !== null;
 }
+
+/**
+ * Whether a session may approve or reject leave for an employee.
+ * HR can review anyone. A manager can review their own team, but never their own request.
+ */
+export async function canReviewLeaveFor(session: AuthUser, employeeId: string): Promise<boolean> {
+  if (isHrAdmin(session.role)) return true;
+  if (session.role !== "MANAGER") return false;
+  if (session.employeeId && session.employeeId === employeeId) return false;
+  return canAccessEmployee(session, employeeId);
+}
+
+/**
+ * Employees whose leave a session reviews: like employeeScopeFor, but a manager's
+ * own requests are left out (those go to HR).
+ */
+export function leaveReviewScopeFor(session: AuthUser): Prisma.EmployeeWhereInput | undefined {
+  const scope = employeeScopeFor(session);
+  if (!scope || session.role !== "MANAGER" || !session.employeeId) return scope;
+  return { AND: [scope, { NOT: { id: session.employeeId } }] };
+}

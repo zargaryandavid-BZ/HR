@@ -101,6 +101,7 @@ export async function notifyLeaveRequestSubmitted({
       lastName: true,
       preferredName: true,
       departmentId: true,
+      managerId: true,
     },
   });
   if (!employee) return;
@@ -121,22 +122,21 @@ export async function notifyLeaveRequestSubmitted({
     select: { employeeId: true },
   });
 
-  const managers = employee.departmentId
+  // Managers of the department, plus the employee's direct manager
+  const managerScope = [
+    ...(employee.departmentId ? [{ employee: { departmentId: employee.departmentId } }] : []),
+    ...(employee.managerId ? [{ employeeId: employee.managerId }] : []),
+  ];
+  const managers = managerScope.length
     ? await prisma.user.findMany({
-        where: {
-          role: "MANAGER",
-          employeeId: { not: null },
-          employee: { departmentId: employee.departmentId },
-        },
+        where: { role: "MANAGER", employeeId: { not: null }, OR: managerScope },
         select: { employeeId: true },
       })
     : [];
 
+  const hrIds = new Set(hrUsers.map((u) => u.employeeId!));
   const recipientIds = [
-    ...new Set([
-      ...hrUsers.map((u) => u.employeeId!),
-      ...managers.map((u) => u.employeeId!),
-    ]),
+    ...new Set([...hrIds, ...managers.map((u) => u.employeeId!)]),
   ].filter((id) => id !== employeeId);
 
   if (recipientIds.length === 0) return;
@@ -150,7 +150,8 @@ export async function notifyLeaveRequestSubmitted({
       sentAt: new Date(),
       contentSnapshot: {
         message,
-        href: "/admin/leave",
+        // Each role has its own approvals page
+        href: hrIds.has(recipientEmployeeId) ? "/admin/leave" : "/manager/leave-approvals",
         leaveRequestId,
       },
     })),

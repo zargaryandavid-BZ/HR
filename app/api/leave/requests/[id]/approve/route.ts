@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
+import { canReviewLeaveFor } from "@/lib/manager-scope";
 import { logLeaveAudit, notifyLeaveStatusChange, markLeaveApprovalNotificationsRead } from "@/lib/leave/service";
 import { z } from "zod";
 
@@ -13,7 +14,7 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params;
-    const session = await requireRole(["SUPER_ADMIN", "HR_ADMIN"]);
+    const session = await requireRole(["SUPER_ADMIN", "HR_ADMIN", "MANAGER"]);
     const body = await req.json().catch(() => ({}));
     const parsed = schema.safeParse(body);
     if (!parsed.success) return apiError("Validation error", parsed.error.errors[0]?.message, 400);
@@ -24,6 +25,10 @@ export async function PATCH(
     });
 
     if (!leaveRequest) return apiError("Not found", "Leave request not found", 404);
+    // Managers review their own team only, and never their own request
+    if (!(await canReviewLeaveFor(session, leaveRequest.employeeId))) {
+      return apiError("Forbidden", "You can only review leave for your own team", 403);
+    }
     if (leaveRequest.status !== "PENDING") {
       return apiError("Invalid status", "Only PENDING requests can be approved", 400);
     }

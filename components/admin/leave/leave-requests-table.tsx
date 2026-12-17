@@ -149,6 +149,8 @@ type Props = {
   page: number;
   onPageChange: (p: number) => void;
   onStatsRefresh: () => void;
+  /** Show "Undo" on approved requests (HR only) */
+  allowUndo?: boolean;
 };
 
 const LIMIT = 20;
@@ -167,6 +169,7 @@ export function LeaveRequestsTable({
   page,
   onPageChange,
   onStatsRefresh,
+  allowUndo = true,
 }: Props) {
   const queryClient = useQueryClient();
   const [sortKey, setSortKey] = useState<SortKey>("createdAt");
@@ -396,7 +399,7 @@ export function LeaveRequestsTable({
                   </div>
                 </>
               )}
-              {req.status === "APPROVED" && !startPast && (
+              {allowUndo && req.status === "APPROVED" && !startPast && (
                 <Button
                   size="sm"
                   variant="ghost"

@@ -2,7 +2,7 @@ import { parseFormDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError, getPaginationParams, apiAuthErrorResponse } from "@/lib/api-response";
 import { requireRole } from "@/lib/auth";
-import { employeeScopeFor } from "@/lib/manager-scope";
+import { leaveReviewScopeFor } from "@/lib/manager-scope";
 import { logLeaveAudit, notifyLeaveStatusChange } from "@/lib/leave/service";
 import { resolveLeaveRequestDuration } from "@/lib/leave/resolve-request-duration";
 import { applyLeaveUsageToBalance } from "@/lib/leave/balance-usage";
@@ -46,7 +46,7 @@ export async function GET(req: Request) {
       dateFilter = { gte: new Date(now.getFullYear(), 0, 1) };
     }
 
-    const employeeScope = employeeScopeFor(session);
+    const employeeScope = leaveReviewScopeFor(session);
     const where = {
       ...(status ? { status: status as never } : {}),
       ...(leaveTypeId ? { leaveTypeId } : {}),
