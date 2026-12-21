@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { createEmployee } from "@/lib/employees";
 import type { EmployeeFormValues } from "@/lib/validations";
 import type { IdDocType } from "@prisma/client";
+import { normalizePhone } from "@/lib/phone";
 
 export type ConvertOfferInput = {
   offerId: string;
@@ -26,7 +27,7 @@ export async function convertOfferToEmployee(input: ConvertOfferInput) {
   if (offer.employeeId) throw new Error("This offer has already been converted");
 
   const intake = offer.intake;
-  const intakePhone = intake?.phone?.trim() ?? "";
+  const intakePhone = normalizePhone(intake?.phone);
   let employeePhone = intakePhone;
 
   if (intakePhone) {

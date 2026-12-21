@@ -6,6 +6,7 @@ import { apiSuccess, apiError } from "@/lib/api-response";
 import { OTP_SEND_WINDOW_MINUTES, OTP_TTL_MINUTES } from "@/lib/employee-otp";
 import { issueOtp } from "@/lib/employee-otp-service";
 import { COMPANY_NAME } from "@/lib/branding";
+import { normalizePhone } from "@/lib/phone";
 
 const schema = z.union([
   z.object({ employeeId: z.string().min(1) }),
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
         select: { id: true, phone: true },
       });
     } else {
-      const normalised = parsed.data.phone.replace(/\s/g, "");
+      const normalised = normalizePhone(parsed.data.phone);
       employee = await prisma.employee.findFirst({
         where: { phone: normalised, status: "ACTIVE" },
         select: { id: true, phone: true },

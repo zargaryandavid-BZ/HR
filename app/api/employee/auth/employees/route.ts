@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
+import { maskPhone } from "@/lib/phone";
 
 /** Public endpoint — returns active employees for the login name selector.
  *  Only exposes id + display name + masked phone. No auth required. */
@@ -22,12 +23,4 @@ export async function GET() {
   } catch {
     return apiError("Server error", "Failed to load employees", 500);
   }
-}
-
-function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length < 4) return "***-****";
-  const last4 = digits.slice(-4);
-  const country = digits.startsWith("1") ? "+1" : `+${digits[0]}`;
-  return `${country} (***) ***-${last4}`;
 }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { sendOfferEmail } from "@/lib/offers/email";
+import { normalizePhoneOrNull } from "@/lib/phone";
 
 export async function GET(
   _request: NextRequest,
@@ -71,7 +72,8 @@ export async function PATCH(
         candidateFirst: parsed.data.candidateFirst,
         candidateLast: parsed.data.candidateLast,
         candidateEmail: parsed.data.candidateEmail,
-        candidatePhone: parsed.data.candidatePhone,
+        candidatePhone:
+          parsed.data.candidatePhone === undefined ? undefined : normalizePhoneOrNull(parsed.data.candidatePhone),
         jobTitle: parsed.data.jobTitle,
         positionId: parsed.data.positionId,
         departmentId: parsed.data.departmentId,

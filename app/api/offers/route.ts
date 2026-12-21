@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { sendOfferEmail } from "@/lib/offers/email";
+import { normalizePhoneOrNull } from "@/lib/phone";
 
 const createOfferSchema = z.object({
   candidateFirst: z.string().min(1, "First name required"),
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
         candidateFirst: data.candidateFirst,
         candidateLast: data.candidateLast,
         candidateEmail: data.candidateEmail,
-        candidatePhone: data.candidatePhone ?? null,
+        candidatePhone: normalizePhoneOrNull(data.candidatePhone),
         jobTitle: data.jobTitle,
         positionId: data.positionId ?? null,
         departmentId: data.departmentId ?? null,

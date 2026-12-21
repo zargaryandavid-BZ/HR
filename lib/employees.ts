@@ -11,6 +11,7 @@ import { generateEmployeeNumber } from "@/lib/employees/employee-number";
 import { createLeaveBalancesForEmployee } from "@/lib/leave/balances";
 import { seedCompanyWideDocumentAssignments, seedAutomationDocumentAssignments } from "@/lib/documents/assignments";
 import { HR_APP_NAME } from "@/lib/branding";
+import { normalizePhoneOrNull } from "@/lib/phone";
 
 /** Generate a secure temporary password for new accounts */
 function generateTempPassword(): string {
@@ -62,7 +63,7 @@ export async function createEmployee(
           preferredName: input.preferredName?.trim() || null,
           personalEmail: input.personalEmail || null,
           workEmail,
-          phone: input.phone || null,
+          phone: normalizePhoneOrNull(input.phone),
           departmentId: input.departmentId?.trim() || null,
           positionId: input.positionId || null,
           jobTitle: input.jobTitle,
@@ -76,7 +77,7 @@ export async function createEmployee(
           scheduleType: input.scheduleType,
           scheduleConfig,
           emergencyContactName: input.emergencyContactName || null,
-          emergencyContactPhone: input.emergencyContactPhone || null,
+          emergencyContactPhone: normalizePhoneOrNull(input.emergencyContactPhone),
           emergencyContactRelation: input.emergencyContactRelation || null,
           ...personalData,
         },

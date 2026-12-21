@@ -11,6 +11,7 @@ import {
 import { logIndividualSettingsAudit } from "@/lib/individual-settings/audit";
 import { isOnboardingInProgress } from "@/lib/onboarding/instance-status";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { normalizePhoneOrNull } from "@/lib/phone";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -130,7 +131,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         ...(data.preferredName !== undefined && { preferredName: data.preferredName || null }),
         ...(data.personalEmail !== undefined && { personalEmail: data.personalEmail || null }),
         ...(data.workEmail !== undefined && { workEmail: data.workEmail }),
-        ...(data.phone !== undefined && { phone: data.phone || null }),
+        ...(data.phone !== undefined && { phone: normalizePhoneOrNull(data.phone) }),
         ...(data.departmentId !== undefined && { departmentId: data.departmentId }),
         ...(data.positionId !== undefined && { positionId: data.positionId || null }),
         ...(data.jobTitle !== undefined && { jobTitle: data.jobTitle }),
@@ -157,7 +158,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
           emergencyContactName: data.emergencyContactName || null,
         }),
         ...(data.emergencyContactPhone !== undefined && {
-          emergencyContactPhone: data.emergencyContactPhone || null,
+          emergencyContactPhone: normalizePhoneOrNull(data.emergencyContactPhone),
         }),
         ...(data.emergencyContactRelation !== undefined && {
           emergencyContactRelation: data.emergencyContactRelation || null,

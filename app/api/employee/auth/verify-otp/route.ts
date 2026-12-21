@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { signEmployeeToken, buildSessionCookieHeader } from "@/lib/employee-session";
 import { checkOtp } from "@/lib/employee-otp-service";
+import { normalizePhone } from "@/lib/phone";
 
 const INVALID_CODE_MESSAGE = "Incorrect code. Try again.";
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
       phone = emp.phone;
       employeeId = emp.id;
     } else {
-      phone = parsed.data.phone.replace(/\s/g, "");
+      phone = normalizePhone(parsed.data.phone);
       const emp = await prisma.employee.findFirst({
         where: { phone, status: "ACTIVE" },
         select: { id: true },

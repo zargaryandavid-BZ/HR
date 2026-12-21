@@ -1,3 +1,5 @@
+import { normalizePhone } from "@/lib/phone";
+
 export const WEEKDAY_KEYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
 
 export type WeekdayKey = (typeof WEEKDAY_KEYS)[number];
@@ -164,11 +166,7 @@ export function sanitizePhoneInput(value: string): string {
   return value.replace(/[^\d\s\-()+]/g, "");
 }
 
-/** Normalize phone on blur — keep leading +, strip all other non-digits */
+/** Normalize phone on blur: international form, adding +1 to US numbers typed without it */
 export function normalizePhoneOnBlur(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  const hasPlus = trimmed.startsWith("+");
-  const digits = trimmed.replace(/\D/g, "");
-  return hasPlus ? `+${digits}` : digits;
+  return normalizePhone(value);
 }
