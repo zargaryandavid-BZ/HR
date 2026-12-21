@@ -33,7 +33,13 @@ const schema = z
     qrToken: z.string().min(1).max(300).optional(),
     verifiedToken: z.string().min(1).max(300).optional(),
     actionToken: z.string().min(1).max(300).optional(),
-    action: z.enum(["CLOCK_OUT", "BREAK_START_REST", "BREAK_START_MEAL", "BREAK_END"]).optional(),
+    action: z.enum(["CLOCK_IN", "CLOCK_OUT", "BREAK_START_REST", "BREAK_START_MEAL", "BREAK_END"]).optional(),
+    /**
+     * First step only: don't clock in yet. The tablet takes the photo once it knows
+     * the person is clocking in, then sends CLOCK_IN with the action token.
+     * Older tablet pages leave this out and are clocked in straight away.
+     */
+    photoLater: z.boolean().optional(),
     /** JPEG data URL taken by the tablet */
     photo: z.string().max(400_000).optional(),
     /** The phone was still held up, so it probably hides the face */
@@ -92,8 +98,10 @@ export async function POST(req: NextRequest) {
     const identity = identify(parsed.data);
     if ("error" in identity) return identity.error;
     const { method } = identity;
-    const photo = decodePhoto(parsed.data.photo);
-    const phoneInPhoto = parsed.data.phoneInPhoto ?? false;
+    // Photos are proof of arrival and departure; breaks are recorded without one
+    const takesPhoto = action === undefined || action === "CLOCK_IN" || action === "CLOCK_OUT";
+    const photo = takesPhoto ? decodePhoto(parsed.data.photo) : null;
+    const phoneInPhoto = takesPhoto && (parsed.data.phoneInPhoto ?? false);
 
     // Bug fix: check isActive so deactivated employees cannot use kiosk
     const emp = await prisma.employee.findUnique({
@@ -210,8 +218,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // ── NO ACTION: first scan ──────────────────────────────────────────
-      if (!openEntry) {
+      /** Clock in: reopen today's shift if there is one, otherwise start a new one */
+      const clockIn = async () => {
         // Bug fix: same-day re-clock — re-open completed entry, record gap as an unpaid (MEAL) break
         const todayEntry = await prisma.timeEntry.findFirst({
           where: {
@@ -264,6 +272,22 @@ export async function POST(req: NextRequest) {
         });
         await record(entry.id, "CLOCK_IN");
         return Response.json(apiSuccess({ action: "CLOCKED_IN", employee, plan: getDayPlan(emp, now) }));
+      };
+
+      // ── CLOCK IN (the photo was taken after the first step) ─────────────
+      if (action === "CLOCK_IN") {
+        if (openEntry) return apiError("Already clocked in", "You are already clocked in", 409);
+        return clockIn();
+      }
+
+      // ── NO ACTION: first scan ──────────────────────────────────────────
+      if (!openEntry) {
+        if (parsed.data.photoLater) {
+          return Response.json(
+            apiSuccess({ action: "READY_TO_CLOCK_IN", employee, actionToken: createActionToken(employeeId, method) })
+          );
+        }
+        return clockIn();
       }
 
       // Already clocked in → return state for choice screen

@@ -14,6 +14,9 @@ import { formatElapsed } from "@/lib/time/hours-worked";
 
 type EmployeeName = { firstName: string; lastName: string } | null;
 type ClockAction = "CLOCK_OUT" | "BREAK_START_REST" | "BREAK_START_MEAL" | "BREAK_END";
+/** Only arriving and leaving need a photo; breaks are one tap */
+type PhotoAction = "CLOCK_IN" | "CLOCK_OUT";
+type PhotoStep = { actionToken: string; action: PhotoAction; employee: EmployeeName; waitForPhone: boolean };
 
 /** How the person said who they are */
 type Identity = { qrToken: string } | { verifiedToken: string };
@@ -24,7 +27,7 @@ type Pose = { step: "lower" } | { step: "countdown"; left: number } | { step: "t
 type StationState =
   | { type: "idle" }
   | { type: "code"; employeeNumber: string; codeToken: string; maskedPhone: string; resent: boolean; problem: string | null }
-  | { type: "posing"; who: Identity }
+  | ({ type: "posing" } & PhotoStep)
   | { type: "clocked_in"; employee: EmployeeName; timestamp: string; plan: DayPlan | null }
   | { type: "clocked_out"; employee: EmployeeName; hoursWorked: number; summary: DaySummary }
   | { type: "break_started"; breakType: "REST" | "MEAL"; employee: EmployeeName }
@@ -261,7 +264,7 @@ function ClockStation() {
   const lastScanRef = useRef({ person: "", seenAt: 0 });
   const codeSeenAtRef = useRef(0);
   const [pose, setPose] = useState<Pose>({ step: "lower" });
-  // One photo per visit: also used for the break or clock-out chosen right after it
+  // The photo for the clock-in or clock-out being sent
   const photoRef = useRef<{ photo?: string; phoneInPhoto?: boolean }>({});
   const camera = useKioskCamera(handleCode);
   const sound = useKioskSound();
@@ -311,7 +314,7 @@ function ClockStation() {
   // ── Photo: wait for the phone to go down, count 3-2-1, take it, submit ─
   useEffect(() => {
     if (state.type !== "posing") return;
-    const { who } = state;
+    const { actionToken, action, waitForPhone } = state;
     const startedAt = Date.now();
     const phoneIsUp = () => Date.now() - codeSeenAtRef.current < PHONE_LOWERED_MS;
     let countingSince: number | null = null;
@@ -322,7 +325,7 @@ function ClockStation() {
       const now = Date.now();
       if (countingSince === null) {
         const waited = now - startedAt;
-        const ready = "verifiedToken" in who || (waited >= SCANNED_MS && !phoneIsUp()) || waited >= LOWER_MAX_MS;
+        const ready = !waitForPhone || (waited >= SCANNED_MS && !phoneIsUp()) || waited >= LOWER_MAX_MS;
         if (!ready) return;
         countingSince = now;
       }
@@ -341,7 +344,7 @@ function ClockStation() {
       photoRef.current = { photo, phoneInPhoto: phoneIsUp() };
       setPose({ step: "taken", photo });
       if (photo) sound.play("photo");
-      submitTimer = setTimeout(() => identify(who), PHOTO_SHOWN_MS);
+      submitTimer = setTimeout(() => doAction(actionToken, action), PHOTO_SHOWN_MS);
     }, 100);
 
     return () => {
@@ -387,12 +390,18 @@ function ClockStation() {
     lastScanRef.current = { person, seenAt: Date.now() };
     sound.play("scan");
     returnToIdle();
-    startPosing({ qrToken: text });
+    identify({ qrToken: text });
   }
 
-  function startPosing(who: Identity) {
-    setPose("qrToken" in who ? { step: "lower" } : { step: "countdown", left: PHOTO_COUNTDOWN });
-    setState({ type: "posing", who });
+  /** Take the photo, then send the clock-in or clock-out. Without a camera, send it straight away. */
+  function clockWithPhoto(step: PhotoStep) {
+    photoRef.current = {};
+    if (camera.status !== "ready") {
+      doAction(step.actionToken, step.action);
+      return;
+    }
+    setPose(step.waitForPhone ? { step: "lower" } : { step: "countdown", left: PHOTO_COUNTDOWN });
+    setState({ type: "posing", ...step });
   }
 
   function handleKeypad(key: string) {
@@ -467,12 +476,10 @@ function ClockStation() {
       setState({ ...current, problem: result.problem });
       return;
     }
-    const who = { verifiedToken: result.data.verifiedToken };
-    if (camera.status === "ready") startPosing(who);
-    else identify(who);
+    identify({ verifiedToken: result.data.verifiedToken });
   }
 
-  /** First step: who is it? Clocks them in, or returns the choices for an open shift */
+  /** First step: who is it? Leads to the clock-in photo, or the choices for an open shift */
   async function identify(who: Identity) {
     // Ref guard: Enter and the auto-submit timer can both fire before `loading` re-renders
     if (submittingRef.current) return;
@@ -483,13 +490,16 @@ function ClockStation() {
       const res = await fetch("/api/kiosk/clock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...who, ...photoRef.current }),
+        body: JSON.stringify({ ...who, photoLater: true }),
       });
       const json = await res.json();
       setLoading(false);
       if (!res.ok) { setState({ type: "error", message: json.message ?? "Employee not found" }); return; }
       const data = json.data;
-      if (data.action === "CLOCKED_IN") {
+      if (data.action === "READY_TO_CLOCK_IN") {
+        // The phone is probably still up after a scan: wait for it to come down before the photo
+        clockWithPhoto({ actionToken: data.actionToken, action: "CLOCK_IN", employee: data.employee, waitForPhone: "qrToken" in who });
+      } else if (data.action === "CLOCKED_IN") {
         setState({ type: "clocked_in", employee: data.employee, timestamp: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), plan: data.plan ?? null });
       } else if (data.action === "NEEDS_CHOICE") {
         setState({
@@ -522,19 +532,20 @@ function ClockStation() {
   }
 
   // Second tap → actually execute
-  async function doAction(actionToken: string, action: ClockAction) {
+  async function doAction(actionToken: string, action: ClockAction | PhotoAction) {
     setLoading(true);
     try {
       const res = await fetch("/api/kiosk/clock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actionToken, action, ...photoRef.current }),
+        body: JSON.stringify({ actionToken, action, ...(action === "CLOCK_IN" || action === "CLOCK_OUT" ? photoRef.current : {}) }),
       });
       const json = await res.json();
       setLoading(false);
       if (!res.ok) { setState({ type: "error", message: json.message ?? "Action failed" }); return; }
       const data = json.data;
-      if (data.action === "CLOCKED_OUT") setState({ type: "clocked_out", employee: data.employee, hoursWorked: data.hoursWorked, summary: data.summary });
+      if (data.action === "CLOCKED_IN") setState({ type: "clocked_in", employee: data.employee, timestamp: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), plan: data.plan ?? null });
+      else if (data.action === "CLOCKED_OUT") setState({ type: "clocked_out", employee: data.employee, hoursWorked: data.hoursWorked, summary: data.summary });
       else if (data.action === "BREAK_STARTED") setState({ type: "break_started", breakType: data.breakType, employee: data.employee });
       else if (data.action === "BREAK_ENDED") setState({ type: "break_ended", breakType: data.breakType, employee: data.employee });
     } catch {
@@ -578,7 +589,11 @@ function ClockStation() {
           </button>
           <button
             type="button"
-            onClick={() => doAction(state.actionToken, state.action)}
+            onClick={() =>
+              state.action === "CLOCK_OUT"
+                ? clockWithPhoto({ actionToken: state.actionToken, action: "CLOCK_OUT", employee: state.employee, waitForPhone: false })
+                : doAction(state.actionToken, state.action)
+            }
             disabled={loading}
             className={cn("h-20 rounded-2xl text-xl font-semibold disabled:opacity-60", className, FOCUS)}
           >
@@ -714,7 +729,7 @@ function ClockStation() {
   // ── Photo steps ──────────────────────────────────────────────────────
   if (state.type === "posing") {
     const { title, hint } = {
-      lower: { title: "Code scanned. Put your phone down", hint: "We'll take your photo next" },
+      lower: { title: "Code scanned. Put your phone down", hint: state.action === "CLOCK_OUT" ? "We'll take your clock-out photo next" : "We'll take your clock-in photo next" },
       countdown: { title: "Look at the camera", hint: "Taking your photo. Keep your face in the picture" },
       taken: { title: "Photo taken", hint: "Saving…" },
     }[pose.step];

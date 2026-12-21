@@ -46,18 +46,51 @@ export function ClockPhotosButton({ events, employeeName }: { events: KioskEvent
 
   if (events.length === 0) return <span className="text-muted-foreground">—</span>;
   const toReview = events.filter((e) => e.needsReview && !e.reviewedAt).length;
+  // Latest clock-in and clock-out of the shift (a resumed shift has more than one)
+  const latest = (action: string) => [...events].reverse().find((e) => e.action === action) ?? null;
+  const thumbs = [
+    { label: "In", event: latest("CLOCK_IN") },
+    { label: "Out", event: latest("CLOCK_OUT") },
+  ].filter((t) => t.event);
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)} aria-label={`Clock photos for ${employeeName}`}>
-        <Camera className="mr-1.5 h-4 w-4" />
-        {events.length}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Clock photos for ${employeeName}`}
+        className="flex items-center gap-2 rounded-md p-0.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {thumbs.length === 0 ? (
+          <span className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+            <Camera className="h-4 w-4" /> {events.length}
+          </span>
+        ) : (
+          thumbs.map(({ label, event }) => (
+            <span key={label} className="flex flex-col items-center gap-0.5">
+              {event!.hasPhoto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/api/admin/clock/events/${event!.id}`}
+                  alt={`${employeeName}, clock ${label.toLowerCase()}`}
+                  loading="lazy"
+                  className="h-10 w-10 rounded-md border bg-muted object-cover"
+                />
+              ) : (
+                <span className="flex h-10 w-10 items-center justify-center rounded-md border bg-muted text-muted-foreground">
+                  <CameraOff className="h-4 w-4" />
+                </span>
+              )}
+              <span className="text-[10px] leading-none text-muted-foreground">{label}</span>
+            </span>
+          ))
+        )}
         {toReview > 0 && (
-          <Badge variant="warning" className="ml-1.5">
+          <Badge variant="warning" className="ml-1 whitespace-nowrap">
             {toReview} to review
           </Badge>
         )}
-      </Button>
+      </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">

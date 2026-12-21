@@ -41,7 +41,10 @@ export async function recordKioskEvent({
       data: {
         ...event,
         hasPhoto: event.photo !== null,
-        needsReview: event.method !== "QR_SCAN" || event.photo === null || phoneInPhoto,
+        // Only arrivals and departures need proof; breaks are logged without a photo
+        needsReview:
+          (event.action === "CLOCK_IN" || event.action === "CLOCK_OUT") &&
+          (event.method !== "QR_SCAN" || event.photo === null || phoneInPhoto),
       },
     });
     await prisma.kioskEvent.updateMany({
