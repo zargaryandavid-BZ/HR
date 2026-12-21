@@ -29,7 +29,7 @@ type MeData = {
   workEmail?: string | null;
 };
 
-/** Full employee dashboard — desktop-first single-page layout. */
+/** Full employee dashboard: one column on phones, sidebar + main from md up. */
 export function EmployeeDashboard() {
   const router = useRouter();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -83,19 +83,19 @@ export function EmployeeDashboard() {
 
         <button
           onClick={handleLogout}
-          className="text-xs text-slate-400 hover:text-slate-600 transition-colors ml-1"
+          className="min-h-10 px-2 text-sm text-slate-500 hover:text-slate-700 transition-colors"
         >
           Sign out
         </button>
       </header>
 
       {/* Body */}
-      <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto overscroll-y-contain p-4 max-w-[1200px] mx-auto w-full">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-y-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 md:flex-row max-w-[1200px] mx-auto w-full">
         {/* Left sidebar */}
         <EmployeeSidebar />
 
         {/* Main content */}
-        <main className="flex-1 min-w-0 space-y-4">
+        <main className="order-2 flex-1 min-w-0 space-y-4 md:order-none">
           <EmployeeClockWidget />
           <EmployeeDayPlan />
           <EmployeeTimeHistory />

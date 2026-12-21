@@ -237,10 +237,11 @@ function OnboardingDocRow({
   const status = doc.status;
 
   return (
-    <div className="px-3 py-2">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
-          <span className="font-medium text-sm truncate min-w-0 flex-1">{doc.title}</span>
+    <div className="px-3 py-3 sm:py-2">
+      {/* Phones: name on its own line, badges below, buttons full width under them */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1 flex flex-wrap items-center gap-2 sm:flex-nowrap sm:overflow-hidden">
+          <span className="basis-full font-medium text-sm min-w-0 sm:basis-auto sm:truncate sm:flex-1">{doc.title}</span>
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0 text-[10px] font-medium shrink-0",

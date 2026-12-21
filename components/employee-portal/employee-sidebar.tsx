@@ -87,8 +87,8 @@ function resolveManager(val: string | { firstName: string; lastName: string } | 
 function InfoRow({ label, value, muted }: { label: string; value?: string | null; muted?: boolean }) {
   const isEmpty = !value;
   return (
-    <div className="flex gap-1.5 items-start text-[11px]">
-      <span className="text-muted-foreground shrink-0 w-[68px]">{label}</span>
+    <div className="flex gap-1.5 items-start text-sm md:text-[11px]">
+      <span className="text-muted-foreground shrink-0 w-24 md:w-[68px]">{label}</span>
       <span className={cn("font-medium leading-snug break-words min-w-0 flex-1", (isEmpty || muted) && "text-muted-foreground font-normal")}>
         {value || "—"}
       </span>
@@ -100,7 +100,7 @@ function InfoRow({ label, value, muted }: { label: string; value?: string | null
 function SectionLabel({ label, first = false }: { label: string; first?: boolean }) {
   return (
     <div className={cn("border-b pb-1", first ? "mb-2" : "mt-3.5 mb-2")}>
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs md:text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
     </div>
@@ -124,9 +124,9 @@ export function EmployeeSidebar() {
 
   if (meLoading) {
     return (
-      <aside className="w-[260px] shrink-0 space-y-4">
+      <aside className="w-full space-y-4 md:w-[260px] md:shrink-0">
         <Skeleton className="h-60 w-full rounded-xl" />
-        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="hidden h-96 w-full rounded-xl md:block" />
       </aside>
     );
   }
@@ -163,14 +163,14 @@ export function EmployeeSidebar() {
     me?.emergencyContactName || me?.emergencyContactPhone || me?.emergencyContactRelation;
 
   return (
-    <aside className="w-[260px] shrink-0 space-y-3">
-      {/* QR Card */}
-      <div className="bg-white rounded-xl border p-3 space-y-2">
+    <aside className="contents md:block md:w-[260px] md:shrink-0 md:space-y-3">
+      {/* QR Card — first thing on a phone */}
+      <div className="order-1 bg-white rounded-xl border p-4 md:p-3 space-y-2 md:order-none">
         <ClockQrCard />
 
         <div>
-          <p className="text-[12px] font-semibold leading-tight truncate">{fullName}</p>
-          <p className="text-[10px] text-muted-foreground truncate">
+          <p className="text-base md:text-[12px] font-semibold leading-tight truncate">{fullName}</p>
+          <p className="text-xs md:text-[10px] text-muted-foreground truncate">
             {jobTitle ?? ""}{jobTitle ? " · " : ""}{COMPANY_NAME}
           </p>
         </div>
@@ -182,10 +182,10 @@ export function EmployeeSidebar() {
       </div>
 
       {/* Personal Info — 4 sub-sections with global privacy toggle */}
-      <div className="bg-white rounded-xl border p-3">
+      <div className="order-3 bg-white rounded-xl border p-4 md:p-3 md:order-none">
         {/* Card header with eye toggle */}
         <div className="flex items-center justify-between border-b pb-1.5 mb-2">
-          <p className="text-[11px] font-semibold text-slate-700">My Information</p>
+          <p className="text-sm md:text-[11px] font-semibold text-slate-700">My Information</p>
           <button
             onClick={() => setPersonalVisible((v) => !v)}
             className="text-muted-foreground hover:text-foreground transition-colors"
@@ -210,8 +210,8 @@ export function EmployeeSidebar() {
               <InfoRow label="Personal" value={me?.personalEmail} />
               <InfoRow label="Work" value={me?.workEmail} />
               {addressDisplay ? (
-                <div className="flex gap-1.5 items-start text-[11px]">
-                  <span className="text-muted-foreground shrink-0 w-[68px]">Address</span>
+                <div className="flex gap-1.5 items-start text-sm md:text-[11px]">
+                  <span className="text-muted-foreground shrink-0 w-24 md:w-[68px]">Address</span>
                   <span className="font-medium leading-snug break-words min-w-0 flex-1 whitespace-pre-line">
                     {addressDisplay}
                   </span>
@@ -242,14 +242,14 @@ export function EmployeeSidebar() {
             {/* 4. Compensation */}
             <SectionLabel label="Compensation" />
             <div className="space-y-1.5">
-              <div className="flex gap-1.5 items-start text-[11px]">
-                <span className="text-muted-foreground shrink-0 w-[68px]">Pay type</span>
+              <div className="flex gap-1.5 items-start text-sm md:text-[11px]">
+                <span className="text-muted-foreground shrink-0 w-24 md:w-[68px]">Pay type</span>
                 <span className="font-medium leading-snug">
                   {me?.payType ? (me.payType === "HOURLY" ? "Hourly" : "Salary") : "—"}
                 </span>
               </div>
-              <div className="flex gap-1.5 items-start text-[11px]">
-                <span className="text-muted-foreground shrink-0 w-[68px]">Pay rate</span>
+              <div className="flex gap-1.5 items-start text-sm md:text-[11px]">
+                <span className="text-muted-foreground shrink-0 w-24 md:w-[68px]">Pay rate</span>
                 {payRateDisplay ? (
                   <span className="font-medium leading-snug">{payRateDisplay}</span>
                 ) : (
@@ -286,13 +286,13 @@ export function EmployeeSidebar() {
                 <InfoRow label="Phone" value={me?.emergencyContactPhone} />
               </div>
             ) : (
-              <p className="text-[11px] text-muted-foreground italic text-center py-1">
+              <p className="text-sm md:text-[11px] text-muted-foreground italic text-center py-1">
                 No emergency contact on file.
               </p>
             )}
           </>
         ) : (
-          <p className="text-[11px] text-muted-foreground italic text-center py-3">
+          <p className="text-sm md:text-[11px] text-muted-foreground italic text-center py-3">
             Information hidden — click <EyeOff className="inline h-3 w-3 mx-0.5" /> to show
           </p>
         )}

@@ -32,11 +32,11 @@ export function EmployeeDocumentActions({
 
   if (isCompleted && signedFileUrl) {
     return (
-      <div className="flex flex-col gap-1 w-[118px] shrink-0">
+      <div className="flex gap-2 w-full sm:flex-col sm:gap-1 sm:w-[118px] sm:shrink-0">
         <Button
           size="sm"
           variant="outline"
-          className="text-xs h-7 w-full justify-center text-green-700 border-green-200 hover:bg-green-50"
+          className="h-10 flex-1 text-sm sm:h-7 sm:flex-none sm:text-xs w-full justify-center text-green-700 border-green-200 hover:bg-green-50"
           asChild
         >
           <a href={signedFileUrl} target="_blank" rel="noopener noreferrer">
@@ -53,8 +53,8 @@ export function EmployeeDocumentActions({
   }
 
   return (
-    <div className="flex flex-col gap-1 w-[118px] shrink-0">
-      <Button size="sm" variant="outline" className="text-xs h-7 w-full justify-center px-2" asChild>
+    <div className="flex gap-2 w-full sm:flex-col sm:gap-1 sm:w-[118px] sm:shrink-0">
+      <Button size="sm" variant="outline" className="h-10 flex-1 text-sm sm:h-7 sm:flex-none sm:text-xs w-full justify-center px-2" asChild>
         <a href={downloadUrl} download target="_blank" rel="noopener noreferrer">
           <Download className="h-3 w-3 mr-1" />
           Download
@@ -76,7 +76,7 @@ export function EmployeeDocumentActions({
       <Button
         size="sm"
         variant="default"
-        className="text-xs h-7 w-full justify-center px-2"
+        className="h-10 flex-1 text-sm sm:h-7 sm:flex-none sm:text-xs w-full justify-center px-2"
         disabled={uploading}
         onClick={() => inputRef.current?.click()}
       >

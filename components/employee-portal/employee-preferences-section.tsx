@@ -25,7 +25,7 @@ type PreferencesData = {
 function PrefRow({ label, value }: { label: string; value?: string | null }) {
   const isEmpty = !value;
   return (
-    <div className="flex justify-between gap-2 items-start text-[11px]">
+    <div className="flex justify-between gap-2 items-start text-sm md:text-[11px]">
       <span className="text-muted-foreground shrink-0">{label}</span>
       <span
         className={cn(
@@ -89,7 +89,7 @@ export function EmployeePreferencesSection({ data }: { data: PreferencesData }) 
     <>
       <div className="mt-3.5 mb-2 border-b pb-1 flex items-center justify-between">
         <p
-          className="text-[10px] font-medium uppercase tracking-[0.5px] text-muted-foreground"
+          className="text-xs md:text-[10px] font-medium uppercase tracking-[0.5px] text-muted-foreground"
           style={{ letterSpacing: "0.5px" }}
         >
           Preferences
@@ -110,17 +110,17 @@ export function EmployeePreferencesSection({ data }: { data: PreferencesData }) 
       {editing ? (
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className="text-[11px] text-muted-foreground">T-shirt size</label>
+            <label className="text-sm md:text-[11px] text-muted-foreground">T-shirt size</label>
             <Select
               value={tshirtSize || undefined}
               onValueChange={setTshirtSize}
             >
-              <SelectTrigger className="h-8 text-[11px]">
+              <SelectTrigger className="h-10 md:h-8 text-base md:text-[11px]">
                 <SelectValue placeholder="Select size" />
               </SelectTrigger>
               <SelectContent>
                 {T_SHIRT_SIZES.map((size) => (
-                  <SelectItem key={size} value={size} className="text-[11px]">
+                  <SelectItem key={size} value={size} className="text-sm md:text-[11px]">
                     {T_SHIRT_SIZE_LABELS[size]}
                   </SelectItem>
                 ))}
@@ -129,18 +129,18 @@ export function EmployeePreferencesSection({ data }: { data: PreferencesData }) 
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] text-muted-foreground">Allergy information</label>
+            <label className="text-sm md:text-[11px] text-muted-foreground">Allergy information</label>
             <Textarea
               rows={3}
               value={allergyInfo}
               onChange={(e) => setAllergyInfo(e.target.value)}
               placeholder="e.g. peanuts, dairy, shellfish…"
-              className="text-[11px] resize-none"
+              className="text-base md:text-[11px] resize-none"
               maxLength={500}
             />
           </div>
 
-          {error && <p className="text-[11px] text-destructive">{error}</p>}
+          {error && <p className="text-sm md:text-[11px] text-destructive">{error}</p>}
 
           <div className="flex gap-2">
             <Button

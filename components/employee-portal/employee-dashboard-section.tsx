@@ -31,7 +31,7 @@ export function EmployeeDashboardSection({
       id={id}
       className={cn(
         "bg-white rounded-xl border",
-        visible ? "p-5" : "px-5 py-3",
+        visible ? "p-4 sm:p-5" : "px-4 py-2 sm:px-5 sm:py-3",
         className
       )}
     >
@@ -47,7 +47,7 @@ export function EmployeeDashboardSection({
         <button
           type="button"
           onClick={() => setVisible((open) => !open)}
-          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          className="-mr-2 shrink-0 rounded-md p-3 text-muted-foreground sm:mr-0 sm:p-1.5 hover:bg-muted hover:text-foreground transition-colors"
           aria-label={visible ? "Hide section" : "Show section"}
           aria-expanded={visible}
         >

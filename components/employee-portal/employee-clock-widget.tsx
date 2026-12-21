@@ -186,20 +186,20 @@ export function EmployeeClockWidget() {
         {locationBanner}
         {confirm && (
           <Card className="mb-2 border-orange-200 bg-orange-50">
-            <CardContent className="py-3 flex items-center justify-between gap-4">
+            <CardContent className="py-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium text-orange-800">{confirm.description}</p>
               <div className="flex gap-2 shrink-0">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="text-xs h-7"
+                  className="h-10 text-sm sm:h-7 sm:text-xs"
                   onClick={() => setConfirm(null)}
                 >
                   Cancel
                 </Button>
                 <Button
                   size="sm"
-                  className="text-xs h-7 bg-orange-500 hover:bg-orange-600 text-white"
+                  className="h-10 text-sm sm:h-7 sm:text-xs bg-orange-500 hover:bg-orange-600 text-white"
                   onClick={() => { confirm.onConfirm(); setConfirm(null); }}
                 >
                   {confirm.label}
@@ -246,20 +246,20 @@ export function EmployeeClockWidget() {
         {locationBanner}
         {confirm && (
           <Card className="mb-2 border-orange-200 bg-orange-50">
-            <CardContent className="py-3 flex items-center justify-between gap-4">
+            <CardContent className="py-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium text-orange-800">{confirm.description}</p>
               <div className="flex gap-2 shrink-0">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="text-xs h-7"
+                  className="h-10 text-sm sm:h-7 sm:text-xs"
                   onClick={() => setConfirm(null)}
                 >
                   Cancel
                 </Button>
                 <Button
                   size="sm"
-                  className="text-xs h-7 bg-orange-500 hover:bg-orange-600 text-white"
+                  className="h-10 text-sm sm:h-7 sm:text-xs bg-orange-500 hover:bg-orange-600 text-white"
                   onClick={() => { confirm.onConfirm(); setConfirm(null); }}
                 >
                   {confirm.label}
@@ -270,7 +270,7 @@ export function EmployeeClockWidget() {
         )}
         <Card className="border-blue-200 bg-blue-50">
           <CardContent className="py-4">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
                   <Clock className="h-5 w-5 text-blue-600" />
@@ -280,11 +280,11 @@ export function EmployeeClockWidget() {
                   <p className="text-xs font-mono text-blue-600">{formatElapsed(elapsed)}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-slate-300 text-slate-600 text-xs"
+                  className="h-11 border-slate-300 text-slate-600 text-sm sm:h-8 sm:text-xs"
                   onClick={() =>
                     setConfirm({
                       label: "Start Rest Break",
@@ -299,7 +299,7 @@ export function EmployeeClockWidget() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-slate-300 text-slate-600 text-xs"
+                  className="h-11 border-slate-300 text-slate-600 text-sm sm:h-8 sm:text-xs"
                   onClick={() =>
                     setConfirm({
                       label: "Start Meal Break",
@@ -313,7 +313,7 @@ export function EmployeeClockWidget() {
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-red-500 hover:bg-red-600 text-white text-xs"
+                  className="h-11 bg-red-500 hover:bg-red-600 text-white text-sm sm:h-8 sm:text-xs"
                   onClick={() =>
                     setConfirm({
                       label: "Clock Out",
@@ -338,20 +338,20 @@ export function EmployeeClockWidget() {
       {locationBanner}
       {confirm && (
         <Card className="mb-2 border-orange-200 bg-orange-50">
-          <CardContent className="py-3 flex items-center justify-between gap-4">
+          <CardContent className="py-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-medium text-orange-800">{confirm.description}</p>
             <div className="flex gap-2 shrink-0">
               <Button
                 size="sm"
                 variant="outline"
-                className="text-xs h-7"
+                className="h-10 text-sm sm:h-7 sm:text-xs"
                 onClick={() => setConfirm(null)}
               >
                 Cancel
               </Button>
               <Button
                 size="sm"
-                className="text-xs h-7 bg-orange-500 hover:bg-orange-600 text-white"
+                className="h-10 text-sm sm:h-7 sm:text-xs bg-orange-500 hover:bg-orange-600 text-white"
                 onClick={() => { confirm.onConfirm(); setConfirm(null); }}
               >
                 {confirm.label}
