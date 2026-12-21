@@ -95,7 +95,16 @@ function EmployeeLoginForm() {
   }
 
   function handleDigitChange(index: number, value: string) {
-    const digit = value.replace(/\D/g, "").slice(-1);
+    const typed = value.replace(/\D/g, "");
+    // The phone's "From Messages" autofill puts the whole code in one box
+    if (typed.length >= 6) {
+      const code = typed.slice(0, 6);
+      setDigits(code.split(""));
+      inputRefs.current[5]?.focus();
+      handleVerify(code);
+      return;
+    }
+    const digit = typed.slice(-1);
     const next = [...digits];
     next[index] = digit;
     setDigits(next);
@@ -170,11 +179,11 @@ function EmployeeLoginForm() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center overflow-y-auto bg-gradient-to-br from-slate-50 to-slate-100 p-4">
+    <div className="flex min-h-dvh justify-center overflow-y-auto bg-gradient-to-br from-slate-50 to-slate-100 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:items-center sm:py-8">
       <div className="w-full max-w-sm">
         {/* Branding */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary text-primary-foreground text-xl font-bold mb-4">
+        <div className="text-center mb-6 sm:mb-8">
+          <div className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-primary text-primary-foreground text-lg sm:text-xl font-bold mb-3 sm:mb-4">
             HR
           </div>
           <h1 className="text-2xl font-bold text-slate-900">Employee Portal</h1>
@@ -187,27 +196,31 @@ function EmployeeLoginForm() {
           </div>
         )}
 
-        <div className="bg-white rounded-2xl shadow-sm border p-6">
+        <div className="bg-white rounded-2xl shadow-sm border p-4 sm:p-6">
           {step === "select" ? (
             <div className="space-y-4">
-              <p className="text-sm font-medium text-slate-700 text-center">
+              <p className="text-base font-medium text-slate-700 text-center">
                 Select your name to sign in
               </p>
 
               {/* Search box */}
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
                 <input
-                  type="text"
+                  type="search"
                   placeholder="Search your name…"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="words"
+                  enterKeyHint="search"
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setSelected(null); }}
-                  className="w-full rounded-lg border border-input bg-slate-50 pl-9 pr-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-colors"
+                  className="h-12 w-full rounded-xl border border-input bg-slate-50 pl-10 pr-3 text-base outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-colors"
                 />
               </div>
 
               {/* Employee list — always visible */}
-              <div className="rounded-lg border overflow-hidden">
+              <div className="rounded-xl border overflow-hidden">
                 {loadingEmployees ? (
                   <div className="flex flex-col gap-2 p-3">
                     {[1, 2, 3].map((i) => (
@@ -219,22 +232,24 @@ function EmployeeLoginForm() {
                     {search ? "No employees match your search." : "No employees found."}
                   </p>
                 ) : (
-                  <div className="max-h-60 overflow-y-auto divide-y">
+                  <div className="max-h-[45dvh] overflow-y-auto overscroll-contain divide-y">
                     {filtered.map((emp) => (
                       <button
                         key={emp.id}
                         type="button"
                         onClick={() => { setSelected(emp); setError(null); }}
-                        className={`w-full flex items-center justify-between px-4 py-3 text-sm text-left transition-colors ${
+                        aria-pressed={selected?.id === emp.id}
+                        className={`w-full min-h-12 flex items-center justify-between gap-3 px-4 py-3 text-base text-left transition-colors ${
                           selected?.id === emp.id
                             ? "bg-primary text-primary-foreground"
-                            : "hover:bg-slate-50"
+                            : "hover:bg-slate-50 active:bg-slate-100"
                         }`}
                       >
-                        <span className="font-medium">{emp.name}</span>
+                        <span className="min-w-0 truncate font-medium">{emp.name}</span>
                         {emp.maskedPhone && (
-                          <span className={`text-xs font-mono ${selected?.id === emp.id ? "text-primary-foreground/70" : "text-slate-400"}`}>
-                            {emp.maskedPhone}
+                          <span className={`shrink-0 text-xs font-mono ${selected?.id === emp.id ? "text-primary-foreground/70" : "text-slate-400"}`}>
+                            {/* Last 4 digits only: the full mask doesn't fit beside a name on a phone */}
+                            ••{emp.maskedPhone.replace(/\D/g, "").slice(-4)}
                           </span>
                         )}
                       </button>
@@ -245,7 +260,7 @@ function EmployeeLoginForm() {
 
               {/* Masked phone confirmation */}
               {selected?.maskedPhone && (
-                <p className="text-xs text-center text-slate-500">
+                <p className="text-sm text-center text-slate-500">
                   A code will be sent to{" "}
                   <span className="font-mono font-medium">{selected.maskedPhone}</span>
                 </p>
@@ -254,7 +269,7 @@ function EmployeeLoginForm() {
               {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
               <Button
-                className="w-full"
+                className="h-12 w-full text-base"
                 onClick={handleSendCode}
                 disabled={!selected || loading}
               >
@@ -280,25 +295,28 @@ function EmployeeLoginForm() {
           ) : (
             <div className="space-y-5">
               <div className="text-center">
-                <p className="text-sm font-medium text-slate-700">Enter the 6-digit code sent to</p>
-                <p className="text-sm font-semibold text-slate-900 mt-0.5">
+                <p className="text-base font-medium text-slate-700">Enter the 6-digit code sent to</p>
+                <p className="text-base font-semibold text-slate-900 mt-0.5">
                   {selected?.maskedPhone ?? "your phone"}
                 </p>
               </div>
 
               {/* OTP boxes */}
-              <div className="flex gap-2 justify-center" onPaste={handleDigitPaste}>
+              <div className="grid grid-cols-6 gap-1.5 sm:gap-2" onPaste={handleDigitPaste}>
                 {Array.from({ length: 6 }).map((_, i) => (
                   <input
                     key={i}
                     ref={(el) => { inputRefs.current[i] = el; }}
                     type="text"
                     inputMode="numeric"
-                    maxLength={1}
+                    pattern="[0-9]*"
+                    // Lets the phone offer the code from the text message
+                    autoComplete={i === 0 ? "one-time-code" : "off"}
+                    aria-label={`Digit ${i + 1}`}
                     value={digits[i]}
                     onChange={(e) => handleDigitChange(i, e.target.value)}
                     onKeyDown={(e) => handleDigitKeyDown(i, e)}
-                    className="w-11 h-14 rounded-xl border-2 text-center text-xl font-bold bg-white focus:border-primary focus:outline-none transition-colors disabled:opacity-50"
+                    className="h-14 w-full min-w-0 rounded-xl border-2 text-center text-2xl font-bold bg-white focus:border-primary focus:outline-none transition-colors disabled:opacity-50"
                     disabled={loading}
                   />
                 ))}
@@ -307,7 +325,7 @@ function EmployeeLoginForm() {
               {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
               <Button
-                className="w-full"
+                className="h-12 w-full text-base"
                 onClick={() => handleVerify(digits.join(""))}
                 disabled={digits.some((d) => !d) || loading}
               >
@@ -316,16 +334,16 @@ function EmployeeLoginForm() {
 
               <div className="text-center">
                 {resendCountdown > 0 ? (
-                  <p className="text-xs text-slate-500">Resend code in {resendCountdown}s</p>
+                  <p className="py-3 text-sm text-slate-500">Resend code in {resendCountdown}s</p>
                 ) : (
-                  <button className="text-xs text-primary hover:underline" onClick={handleResend} disabled={loading}>
+                  <button className="min-h-11 px-4 text-sm font-medium text-primary hover:underline" onClick={handleResend} disabled={loading}>
                     Resend code
                   </button>
                 )}
               </div>
 
               <button
-                className="text-xs text-slate-400 hover:text-slate-600 w-full text-center"
+                className="min-h-11 w-full text-center text-sm text-slate-500 hover:text-slate-700"
                 onClick={() => { setStep("select"); setError(null); setDigits(Array(6).fill("")); }}
               >
                 ← Choose a different name
