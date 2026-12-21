@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { LATE_GRACE_MINUTES } from "@/lib/time/day-plan-types";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { migrateLegacyFixedConfig, timeToMinutes, type WeekdayKey } from "@/lib/schedule";
 import { calculatePaidHours } from "@/lib/time/hours-worked";
@@ -14,7 +15,7 @@ import {
 } from "@/lib/time/company-time";
 
 /** Minutes after the scheduled start before someone counts as late */
-export const LATE_GRACE_MINUTES = 5;
+export { LATE_GRACE_MINUTES } from "@/lib/time/day-plan-types";
 /** With no clock-in this long after the scheduled start, someone counts as absent rather than late */
 export const ABSENT_AFTER_MINUTES = 60;
 export const DAILY_OVERTIME_HOURS = 8;

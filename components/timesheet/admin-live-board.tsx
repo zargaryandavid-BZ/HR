@@ -24,6 +24,11 @@ import {
 import { formatSecondsAsHm, formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
 import { TimeEntryEditModal } from "./time-entry-edit-modal";
 import { ClockPhotosButton, type KioskEventRow } from "./clock-photos-dialog";
+import { lateLabel } from "./day-plan-summary";
+import { formatBreakTime } from "@/lib/breaks/schedule-helpers";
+import { timeToMinutes } from "@/lib/schedule";
+import { companyMinutesOfDay } from "@/lib/time/company-time";
+import { LATE_GRACE_MINUTES, type DayPlan } from "@/lib/time/day-plan-types";
 
 type LiveEmployee = {
   id: string;
@@ -58,7 +63,72 @@ type TimeEntryRow = {
     durationMin: number | null;
   }>;
   kioskEvents?: KioskEventRow[];
+  /** That day's schedule: late or early and the expected breaks; null when unknown */
+  plan?: DayPlan | null;
 };
+
+/** Late, on time or early against the shift start, under the clock-in time */
+function ArrivalNote({ plan }: { plan: DayPlan | null | undefined }) {
+  if (!plan?.shiftStart) return null;
+  const late = plan.minutesLate ?? 0;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      {late > LATE_GRACE_MINUTES ? (
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
+          {lateLabel(late)}
+        </span>
+      ) : (
+        <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+          {late < 0 ? lateLabel(late) : "On time"}
+        </span>
+      )}
+      <span>
+        Shift {formatBreakTime(plan.shiftStart)}
+        {plan.shiftEnd && `–${formatBreakTime(plan.shiftEnd)}`}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The breaks and lunch the schedule expects, each matched with the one taken
+ * (first rest break with the first taken, and so on). A lunch started after its
+ * legal latest start is shown in red.
+ */
+function PlannedBreaks({ entry }: { entry: TimeEntryRow }) {
+  const planned = entry.plan?.breaks ?? [];
+  if (planned.length === 0) return <span className="text-muted-foreground">—</span>;
+  const taken = { REST: [] as string[], MEAL: [] as string[] };
+  for (const b of [...(entry.breaks ?? [])].sort((a, z) => a.startedAt.localeCompare(z.startedAt))) {
+    if (b.breakType === "REST" || b.breakType === "MEAL") taken[b.breakType].push(b.startedAt);
+  }
+  const seen = { REST: 0, MEAL: 0 };
+
+  return (
+    <ul className="space-y-0.5 text-xs">
+      {planned.map((b, i) => {
+        const Icon = b.type === "MEAL" ? Utensils : Coffee;
+        const startedAt = taken[b.type][seen[b.type]++];
+        const started = startedAt ? companyMinutesOfDay(new Date(startedAt)) : null;
+        const tooLate = started !== null && b.latest !== null && started > timeToMinutes(b.latest);
+        return (
+          <li key={i} className="flex items-center gap-1.5 whitespace-nowrap">
+            <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
+            <span className="w-9 text-muted-foreground">{b.type === "MEAL" ? "Lunch" : "Break"}</span>
+            <span className="font-medium text-slate-700">
+              {b.time ? formatBreakTime(b.time) : `by ${formatBreakTime(b.latest!)}`}
+            </span>
+            {started !== null && (
+              <span className={tooLate ? "font-medium text-red-600" : "text-emerald-700"}>
+                {tooLate ? "took" : "✓"} {formatBreakTime(`${Math.floor(started / 60)}:${started % 60}`)}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 type RangeFilter = "today" | "week" | "month" | "custom";
 
@@ -354,6 +424,7 @@ export function AdminLiveBoard() {
                     <th className="px-4 py-2 font-medium">Clock Out</th>
                     <th className="px-4 py-2 font-medium">Hours</th>
                     <th className="px-4 py-2 font-medium">Break Time</th>
+                    <th className="px-4 py-2 font-medium">Planned Breaks</th>
                     <th className="px-4 py-2 font-medium">Photos</th>
                     <th className="px-4 py-2 font-medium">Status</th>
                     <th className="px-4 py-2 font-medium">Actions</th>
@@ -362,7 +433,7 @@ export function AdminLiveBoard() {
                 <tbody>
                   {entriesLoading && (
                     <tr>
-                      <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                      <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                         Loading…
                       </td>
                     </tr>
@@ -374,7 +445,10 @@ export function AdminLiveBoard() {
                           {entry.employee.firstName} {entry.employee.lastName}
                         </td>
                         <td className="px-4 py-2 text-sm">
-                          {formatDisplayDateTime(entry.clockIn)}
+                          <span className="flex flex-col gap-1">
+                            {formatDisplayDateTime(entry.clockIn)}
+                            <ArrivalNote plan={entry.plan} />
+                          </span>
                         </td>
                         <td className="px-4 py-2 text-sm">
                           {entry.clockOut
@@ -411,6 +485,9 @@ export function AdminLiveBoard() {
                               </span>
                             );
                           })()}
+                        </td>
+                        <td className="px-4 py-2">
+                          <PlannedBreaks entry={entry} />
                         </td>
                         <td className="px-4 py-2">
                           <ClockPhotosButton
@@ -455,7 +532,7 @@ export function AdminLiveBoard() {
                     ))}
                   {!entriesLoading && entries.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                      <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                         No entries for this period
                       </td>
                     </tr>

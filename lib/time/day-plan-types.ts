@@ -1,3 +1,6 @@
+/** Minutes after the scheduled start before someone counts as late */
+export const LATE_GRACE_MINUTES = 5;
+
 /** One break in the day plan. All times are company wall-clock "HH:MM" */
 export type DayPlanBreak = {
   type: "REST" | "MEAL";

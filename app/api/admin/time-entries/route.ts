@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { requireRole } from "@/lib/auth";
+import { DAY_PLAN_SELECT, getDayPlan } from "@/lib/time/day-plan";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import {
@@ -70,6 +71,7 @@ export async function GET(req: NextRequest) {
             firstName: true,
             lastName: true,
             department: { select: { name: true } },
+            ...DAY_PLAN_SELECT,
           },
         },
         breaks: true,
@@ -90,7 +92,18 @@ export async function GET(req: NextRequest) {
       take: 200,
     });
 
-    return Response.json(apiSuccess(entries));
+    // Late or early, and the breaks the schedule expects, for that day's shift
+    const rows = entries.map(({ employee, ...entry }) => {
+      const { scheduleType, scheduleConfig, mealBreak1WaiverEnabled, mealBreak2WaiverEnabled, ...publicEmployee } =
+        employee;
+      const plan = getDayPlan(
+        { scheduleType, scheduleConfig, mealBreak1WaiverEnabled, mealBreak2WaiverEnabled },
+        entry.clockIn
+      );
+      return { ...entry, employee: publicEmployee, plan };
+    });
+
+    return Response.json(apiSuccess(rows));
   } catch (error) {
     const authErrorResponse = apiAuthErrorResponse(error);
     if (authErrorResponse) return authErrorResponse;
