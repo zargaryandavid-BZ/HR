@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Coffee, Utensils } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { EditHistory, historyQueryKey } from "./edit-history";
 
 type BreakRow = {
   /** undefined = new (not yet saved) */
@@ -81,6 +83,7 @@ export function TimeEntryEditModal({
   const [breakRows, setBreakRows] = useState<BreakRow[]>(() => initBreaks(breaks));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
 
   function addBreak() {
     setBreakRows((rows) => [
@@ -151,6 +154,7 @@ export function TimeEntryEditModal({
       return;
     }
 
+    queryClient.invalidateQueries({ queryKey: historyQueryKey(entryId) });
     onSaved();
     onClose();
   }
@@ -276,6 +280,12 @@ export function TimeEntryEditModal({
                 </div>
               );
             })}
+          </div>
+
+          {/* Earlier changes and their reasons */}
+          <div className="space-y-1.5">
+            <Label>Edit history</Label>
+            <EditHistory entryId={entryId} />
           </div>
 
           {/* Reason */}

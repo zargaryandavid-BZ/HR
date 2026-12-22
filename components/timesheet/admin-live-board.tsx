@@ -161,6 +161,7 @@ export function AdminLiveBoard() {
   function refreshEntries() {
     queryClient.invalidateQueries({ queryKey: ["admin-time-entries"] });
     queryClient.invalidateQueries({ queryKey: ["admin-clock-live"] });
+    queryClient.invalidateQueries({ queryKey: ["time-entry-history"] });
   }
 
   function resetAddEntryForm() {

@@ -9,6 +9,7 @@ import { companyMinutesOfDay, formatCompanyDate, formatCompanyTime } from "@/lib
 import { LATE_GRACE_MINUTES, type DayPlan } from "@/lib/time/day-plan-types";
 import { formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
 import { ClockPhotosButton, type KioskEventRow } from "./clock-photos-dialog";
+import { EditHistory } from "./edit-history";
 import { lateLabel } from "./day-plan-summary";
 
 export type LiveEmployee = {
@@ -225,6 +226,11 @@ export function EntryDetails({ entry, actions }: { entry: TimeEntryRow; actions:
       <div>
         <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Photos</p>
         <ClockPhotosButton events={entry.kioskEvents ?? []} employeeName={entryName(entry)} />
+      </div>
+
+      <div>
+        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Changes and notes</p>
+        <EditHistory entryId={entry.id} />
       </div>
 
       <div className="flex flex-wrap gap-2 border-t pt-3">
