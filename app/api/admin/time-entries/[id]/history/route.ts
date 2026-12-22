@@ -4,6 +4,10 @@ import { requireRole } from "@/lib/auth";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 
+const statusOf = (value: unknown) => (value as { status?: string } | null)?.status ?? null;
+const statusChange = (oldValue: unknown, newValue: unknown) =>
+  statusOf(newValue) !== statusOf(oldValue) ? statusOf(newValue) : null;
+
 /** Who changed this time entry, when, and the reason they gave (newest first) */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -18,7 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     const logs = await prisma.auditLog.findMany({
       where: { targetTable: "TimeEntry", targetId: id },
-      select: { id: true, action: true, reason: true, createdAt: true, newValue: true, user: { select: { name: true, email: true } } },
+      select: { id: true, action: true, reason: true, createdAt: true, oldValue: true, newValue: true, user: { select: { name: true, email: true } } },
       orderBy: { createdAt: "desc" },
       take: 30,
     });
@@ -28,7 +32,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         logs.map((log) => ({
           id: log.id,
           action: log.action,
-          status: (log.newValue as { status?: string } | null)?.status ?? null,
+          // Status set by this change; null when it stayed the same (a plain edit)
+          status: statusChange(log.oldValue, log.newValue),
           reason: log.reason,
           createdAt: log.createdAt,
           by: log.user.name || log.user.email.split("@")[0],
