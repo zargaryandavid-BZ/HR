@@ -152,6 +152,7 @@ export function EmployeeForm({
   const departmentId = watch("departmentId");
   const positionId = watch("positionId");
   const isNonExempt = watch("isNonExempt") ?? true;
+  const employmentType = watch("employmentType");
 
   useEffect(() => {
     if (!isEdit) {
@@ -595,6 +596,7 @@ export function EmployeeForm({
                   employeeId={breakScheduleSettings.employeeId}
                   scheduleType={scheduleType}
                   scheduleRevision={breakScheduleSettings.scheduleRevision}
+                  employmentType={employmentType}
                   mealBreak1WaiverEnabled={breakScheduleSettings.mealBreak1WaiverEnabled}
                   mealBreak2WaiverEnabled={breakScheduleSettings.mealBreak2WaiverEnabled}
                   onSaved={breakScheduleSettings.onSaved}
