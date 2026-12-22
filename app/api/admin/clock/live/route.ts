@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { detectAndFlagMissedClockOuts } from "@/lib/time/missed-clockout";
+import { DAY_PLAN_SELECT, getDayPlan } from "@/lib/time/day-plan";
 
 export async function GET() {
   try {
@@ -20,6 +21,7 @@ export async function GET() {
         lastName: true,
         department: { select: { name: true } },
         position: { select: { name: true } },
+        ...DAY_PLAN_SELECT,
         timeEntries: {
           where: { clockOut: null, status: { in: ["IN_PROGRESS", "ON_BREAK"] } },
           take: 1,
@@ -32,6 +34,8 @@ export async function GET() {
     const live = employees.map((emp) => {
       const entry = emp.timeEntries[0] ?? null;
       const openBreak = entry?.breaks[0] ?? null;
+      // Today's scheduled shift, so the board can say who has not arrived yet
+      const plan = getDayPlan(emp, null);
       return {
         id: emp.id,
         name: `${emp.firstName} ${emp.lastName}`,
@@ -41,10 +45,13 @@ export async function GET() {
         isOnBreak: entry?.status === "ON_BREAK",
         clockIn: entry?.clockIn ?? null,
         breakStartedAt: openBreak?.startedAt ?? null,
+        breakType: openBreak?.breakType ?? null,
         elapsed: entry ? Math.floor((Date.now() - entry.clockIn.getTime()) / 1000) : 0,
         breakElapsed: openBreak
           ? Math.floor((Date.now() - openBreak.startedAt.getTime()) / 1000)
           : 0,
+        shiftStart: plan?.shiftStart ?? null,
+        shiftEnd: plan?.shiftEnd ?? null,
       };
     });
 

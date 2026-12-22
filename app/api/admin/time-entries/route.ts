@@ -89,7 +89,8 @@ export async function GET(req: NextRequest) {
         },
       },
       orderBy: { clockIn: "desc" },
-      take: 200,
+      // A week of 50+ people is several hundred entries
+      take: 2000,
     });
 
     // Late or early, and the breaks the schedule expects, for that day's shift

@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { formatDisplayDateTime } from "@/lib/dates";
-import { Plus, Users, UserX, Coffee, Download, Trash2, Utensils } from "lucide-react";
+import { Plus, Coffee, Download, Trash2, Utensils, Search } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -21,113 +19,42 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { formatSecondsAsHm, formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
+import { companyDayOfWeek, formatCompanyDate } from "@/lib/time/company-time";
 import { TimeEntryEditModal } from "./time-entry-edit-modal";
-import { ClockPhotosButton, type KioskEventRow } from "./clock-photos-dialog";
-import { lateLabel } from "./day-plan-summary";
-import { formatBreakTime } from "@/lib/breaks/schedule-helpers";
-import { timeToMinutes } from "@/lib/schedule";
-import { companyMinutesOfDay } from "@/lib/time/company-time";
-import { LATE_GRACE_MINUTES, type DayPlan } from "@/lib/time/day-plan-types";
+import { ClockPhotosButton } from "./clock-photos-dialog";
+import {
+  ArrivalNote,
+  EntryDetails,
+  PlannedBreaks,
+  entryDay,
+  isCleanToApprove,
+  shiftTime,
+  statusBadgeVariant,
+  type LiveEmployee,
+  type TimeEntryRow,
+} from "./entry-parts";
+import { TodayBoard, buildTodayRows } from "./today-board";
+import { WeekGrid, addDays, type WeekPerson } from "./week-grid";
 
-type LiveEmployee = {
-  id: string;
-  name: string;
-  department: string | null;
-  position: string | null;
-  isClockedIn: boolean;
-  isOnBreak: boolean;
-  clockIn: string | null;
-  elapsed: number;
-  breakStartedAt: string | null;
-  breakElapsed: number;
+type View = "today" | "week" | "all";
+
+/** "2026-12-22" → "Tuesday, Dec 22" */
+const panelDayLabel = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, d))
+  );
 };
 
-type TimeEntryRow = {
-  id: string;
-  clockIn: string;
-  clockOut: string | null;
-  hoursWorked: number | null;
-  status: string;
-  employee: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    department: { name: string } | null;
-  };
-  breaks?: Array<{
-    id: string;
-    breakType: string;
-    startedAt: string;
-    endedAt: string | null;
-    durationMin: number | null;
-  }>;
-  kioskEvents?: KioskEventRow[];
-  /** That day's schedule: late or early and the expected breaks; null when unknown */
-  plan?: DayPlan | null;
-};
+const VIEW_LABEL: Record<View, string> = { today: "Today", week: "Week", all: "All entries" };
 
-/** Late, on time or early against the shift start, under the clock-in time */
-function ArrivalNote({ plan }: { plan: DayPlan | null | undefined }) {
-  if (!plan?.shiftStart) return null;
-  const late = plan.minutesLate ?? 0;
-  return (
-    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      {late > LATE_GRACE_MINUTES ? (
-        <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
-          {lateLabel(late)}
-        </span>
-      ) : (
-        <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
-          {late < 0 ? lateLabel(late) : "On time"}
-        </span>
-      )}
-      <span>
-        Shift {formatBreakTime(plan.shiftStart)}
-        {plan.shiftEnd && `–${formatBreakTime(plan.shiftEnd)}`}
-      </span>
-    </span>
-  );
-}
-
-/**
- * The breaks and lunch the schedule expects, each matched with the one taken
- * (first rest break with the first taken, and so on). A lunch started after its
- * legal latest start is shown in red.
- */
-function PlannedBreaks({ entry }: { entry: TimeEntryRow }) {
-  const planned = entry.plan?.breaks ?? [];
-  if (planned.length === 0) return <span className="text-muted-foreground">—</span>;
-  const taken = { REST: [] as string[], MEAL: [] as string[] };
-  for (const b of [...(entry.breaks ?? [])].sort((a, z) => a.startedAt.localeCompare(z.startedAt))) {
-    if (b.breakType === "REST" || b.breakType === "MEAL") taken[b.breakType].push(b.startedAt);
-  }
-  const seen = { REST: 0, MEAL: 0 };
-
-  return (
-    <ul className="space-y-0.5 text-xs">
-      {planned.map((b, i) => {
-        const Icon = b.type === "MEAL" ? Utensils : Coffee;
-        const startedAt = taken[b.type][seen[b.type]++];
-        const started = startedAt ? companyMinutesOfDay(new Date(startedAt)) : null;
-        const tooLate = started !== null && b.latest !== null && started > timeToMinutes(b.latest);
-        return (
-          <li key={i} className="flex items-center gap-1.5 whitespace-nowrap">
-            <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
-            <span className="w-9 text-muted-foreground">{b.type === "MEAL" ? "Lunch" : "Break"}</span>
-            <span className="font-medium text-slate-700">
-              {b.time ? formatBreakTime(b.time) : `by ${formatBreakTime(b.latest!)}`}
-            </span>
-            {started !== null && (
-              <span className={tooLate ? "font-medium text-red-600" : "text-emerald-700"}>
-                {tooLate ? "took" : "✓"} {formatBreakTime(`${Math.floor(started / 60)}:${started % 60}`)}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
+async function fetchEntries(params: URLSearchParams): Promise<TimeEntryRow[]> {
+  const res = await fetch(`/api/admin/time-entries?${params}`);
+  const json = await res.json();
+  return json.data ?? [];
 }
 
 type RangeFilter = "today" | "week" | "month" | "custom";
@@ -157,30 +84,15 @@ function addMinutesToDatetimeLocal(value: string, minutes: number): string {
   )}:${pad(d.getMinutes())}`;
 }
 
-function StatusDot({ isClockedIn, isOnBreak }: { isClockedIn: boolean; isOnBreak: boolean }) {
-  if (isOnBreak) return <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" />;
-  if (isClockedIn) return <span className="inline-block w-2.5 h-2.5 rounded-full bg-green-500" />;
-  return <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-400" />;
-}
-
-function statusBadgeVariant(status: string) {
-  switch (status) {
-    case "APPROVED":
-      return "success" as const;
-    case "FLAGGED":
-      return "warning" as const;
-    case "IN_PROGRESS":
-    case "ON_BREAK":
-      return "secondary" as const;
-    default:
-      return "outline" as const;
-  }
-}
-
 export function AdminLiveBoard() {
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const [range, setRange] = useState<RangeFilter>("today");
+  const [view, setView] = useState<View>("today");
+  const [search, setSearch] = useState("");
+  const [department, setDepartment] = useState("");
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [panel, setPanel] = useState<{ employeeId: string; day: string } | null>(null);
+  const [approving, setApproving] = useState(false);
+  const [range, setRange] = useState<RangeFilter>("month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [editEntry, setEditEntry] = useState<TimeEntryRow | null>(null);
@@ -208,17 +120,32 @@ export function AdminLiveBoard() {
   const entriesQueryKey = ["admin-time-entries", range, customFrom, customTo];
   const { data: entries = [], isLoading: entriesLoading } = useQuery<TimeEntryRow[]>({
     queryKey: entriesQueryKey,
-    queryFn: async () => {
+    queryFn: () => {
       const params = new URLSearchParams({ range });
       if (range === "custom" && customFrom && customTo) {
         params.set("from", customFrom);
         params.set("to", customTo);
       }
-      const res = await fetch(`/api/admin/time-entries?${params}`);
-      const json = await res.json();
-      return json.data ?? [];
+      return fetchEntries(params);
     },
-    enabled: range !== "custom" || Boolean(customFrom && customTo),
+    enabled: view === "all" && (range !== "custom" || Boolean(customFrom && customTo)),
+  });
+
+  const today = formatCompanyDate(new Date());
+  const { data: todayEntries = [] } = useQuery<TimeEntryRow[]>({
+    queryKey: ["admin-time-entries", "board-today"],
+    queryFn: () => fetchEntries(new URLSearchParams({ range: "today" })),
+    enabled: view === "today",
+    refetchInterval: 60_000,
+  });
+
+  // Sunday-first week, in the office's calendar
+  const weekStart = addDays(today, -companyDayOfWeek(new Date()) + weekOffset * 7);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const { data: weekEntries = [], isLoading: weekLoading } = useQuery<TimeEntryRow[]>({
+    queryKey: ["admin-time-entries", "board-week", weekStart],
+    queryFn: () => fetchEntries(new URLSearchParams({ range: "custom", from: weekDays[0], to: weekDays[6] })),
+    enabled: view === "week",
   });
 
   const { data: employeesData } = useQuery({
@@ -267,8 +194,14 @@ export function AdminLiveBoard() {
   }
 
   function exportCsv() {
-    const params = new URLSearchParams({ range });
-    if (range === "custom" && customFrom && customTo) {
+    // Exports what the current tab shows
+    const params =
+      view === "today"
+        ? new URLSearchParams({ range: "today" })
+        : view === "week"
+          ? new URLSearchParams({ range: "custom", from: weekDays[0], to: weekDays[6] })
+          : new URLSearchParams({ range });
+    if (view === "all" && range === "custom" && customFrom && customTo) {
       params.set("from", customFrom);
       params.set("to", customTo);
     }
@@ -284,6 +217,27 @@ export function AdminLiveBoard() {
     setMergeResult(json.message ?? "Done");
     refreshEntries();
     setTimeout(() => setMergeResult(null), 8_000);
+  }
+
+  async function approveCleanDays() {
+    const clean = shownWeekEntries.filter(isCleanToApprove);
+    if (clean.length === 0) return;
+    if (!window.confirm(`Approve ${clean.length} finished ${clean.length === 1 ? "day" : "days"} with nothing to check?`)) return;
+    setApproving(true);
+    // A few at a time, so a big team doesn't flood the server
+    for (let i = 0; i < clean.length; i += 5) {
+      await Promise.all(
+        clean.slice(i, i + 5).map((entry) =>
+          fetch(`/api/admin/time-entries/${entry.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "Approved by HR (approve all clean days)", status: "APPROVED" }),
+          })
+        )
+      );
+    }
+    setApproving(false);
+    refreshEntries();
   }
 
   async function approveEntry(id: string) {
@@ -348,9 +302,44 @@ export function AdminLiveBoard() {
     refreshEntries();
   }
 
-  const clockedIn = live.filter((e) => e.isClockedIn && !e.isOnBreak).length;
-  const onBreak = live.filter((e) => e.isOnBreak).length;
-  const absent = live.filter((e) => !e.isClockedIn).length;
+  const departments = useMemo(
+    () => [...new Set(live.map((e) => e.department).filter((d): d is string => !!d))].sort(),
+    [live]
+  );
+  const matches = (name: string, dept: string | null) =>
+    name.toLowerCase().includes(search.trim().toLowerCase()) && (!department || dept === department);
+
+  const todayRows = buildTodayRows(live, todayEntries).filter((r) => matches(r.name, r.department));
+
+  // Everyone active, plus anyone who worked that week and has left since
+  const weekPeople: WeekPerson[] = [...live.map((e) => ({ id: e.id, name: e.name, department: e.department }))];
+  for (const entry of weekEntries) {
+    if (!weekPeople.some((p) => p.id === entry.employee.id)) {
+      weekPeople.push({
+        id: entry.employee.id,
+        name: `${entry.employee.firstName} ${entry.employee.lastName}`,
+        department: entry.employee.department?.name ?? null,
+      });
+    }
+  }
+  const shownWeekPeople = weekPeople
+    .filter((p) => matches(p.name, p.department))
+    .sort((a, z) => a.name.localeCompare(z.name));
+  // Counts and "Approve" follow the search and department filter: only people you can see
+  const shownIds = new Set(shownWeekPeople.map((p) => p.id));
+  const shownWeekEntries = weekEntries.filter((e) => shownIds.has(e.employee.id));
+  const cleanCount = shownWeekEntries.filter(isCleanToApprove).length;
+
+  const panelEntries = panel
+    ? (view === "week" ? weekEntries : todayEntries)
+        .filter((e) => e.employee.id === panel.employeeId && entryDay(e) === panel.day)
+        .sort((a, z) => a.clockIn.localeCompare(z.clockIn))
+    : [];
+  const panelPerson = panel
+    ? (weekPeople.find((p) => p.id === panel.employeeId) ?? null)
+    : null;
+  const panelLive = panel ? live.find((e) => e.id === panel.employeeId) : undefined;
+  const entryActions = { onApprove: approveEntry, onFlag: flagEntry, onEdit: setEditEntry };
 
   return (
     <div>
@@ -359,14 +348,84 @@ export function AdminLiveBoard() {
         description="Live presence board and time entry management"
       />
 
-      {/* Two-column layout: main entries table + right live sidebar */}
-      <div className="flex gap-6 items-start">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-lg border bg-muted/40 p-1">
+          {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              className={cn(
+                "rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
+                view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {VIEW_LABEL[v]}
+            </button>
+          ))}
+        </div>
+        {view !== "all" && (
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name"
+                className="h-9 w-48 pl-8"
+              />
+            </div>
+            {departments.length > 1 && (
+              <select
+                className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+              >
+                <option value="">All departments</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            )}
+          </>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={exportCsv} title="Download time entries as CSV for payroll" className="text-green-700 border-green-300 hover:bg-green-50">
+            <Download className="h-4 w-4 mr-1" /> Export CSV
+          </Button>
+          <Button size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4 mr-1" /> Add Entry
+          </Button>
+        </div>
+      </div>
 
-        {/* ── Left / Main: Time Entries ───────────────────────────────── */}
-        <div className="flex-1 min-w-0">
+      {view === "today" && (
+        <TodayBoard rows={todayRows} onOpen={(employeeId) => setPanel({ employeeId, day: today })} />
+      )}
+
+      {view === "week" && (
+        <WeekGrid
+          people={shownWeekPeople}
+          entries={shownWeekEntries}
+          days={weekDays}
+          today={today}
+          onPrev={() => setWeekOffset((w) => w - 1)}
+          onNext={() => setWeekOffset((w) => w + 1)}
+          onThisWeek={() => setWeekOffset(0)}
+          onOpen={(employeeId, day) => setPanel({ employeeId, day })}
+          onApproveClean={approveCleanDays}
+          cleanCount={cleanCount}
+          approving={approving}
+          loading={weekLoading}
+        />
+      )}
+
+      {view === "all" && (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-base">Time Entries</CardTitle>
+              <CardTitle className="text-base">All time entries</CardTitle>
               <div className="flex items-center gap-2">
                 {mergeResult && (
                   <span className="text-xs text-green-700 bg-green-50 border border-green-200 rounded px-2 py-1">
@@ -382,23 +441,11 @@ export function AdminLiveBoard() {
                 >
                   {mergeLoading ? "Merging…" : "Fix Duplicates"}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={exportCsv}
-                  title="Download time entries as CSV for payroll"
-                  className="text-green-700 border-green-300 hover:bg-green-50"
-                >
-                  <Download className="h-4 w-4 mr-1" /> Export CSV
-                </Button>
-                <Button size="sm" onClick={() => setAddOpen(true)}>
-                  <Plus className="h-4 w-4 mr-1" /> Add Entry
-                </Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                {(["today", "week", "month", "custom"] as RangeFilter[]).map((r) => (
+                {(["month", "custom"] as RangeFilter[]).map((r) => (
                   <Button
                     key={r}
                     size="sm"
@@ -541,59 +588,37 @@ export function AdminLiveBoard() {
               </DataTable>
             </CardContent>
           </Card>
-        </div>
+      )}
 
-        {/* ── Right Sidebar: Who's In Right Now ───────────────────────── */}
-        <div className="w-72 shrink-0 sticky top-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Who&apos;s In Right Now</CardTitle>
-              {/* Status summary chips */}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <span className="inline-flex items-center gap-1 rounded-full bg-green-50 border border-green-200 px-2 py-0.5 text-xs font-medium text-green-700">
-                  <Users className="h-3 w-3" /> {clockedIn} in
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-medium text-amber-700">
-                  <Coffee className="h-3 w-3" /> {onBreak} break
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-xs font-medium text-red-700">
-                  <UserX className="h-3 w-3" /> {absent} absent
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="divide-y max-h-[70vh] overflow-y-auto">
-                {live.length === 0 && (
-                  <p className="px-4 py-6 text-center text-xs text-muted-foreground">No active employees</p>
-                )}
-                {live.map((emp) => (
-                  <button
-                    key={emp.id}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/40 transition-colors"
-                    onClick={() => router.push(`/admin/employees/${emp.id}`)}
-                  >
-                    <StatusDot isClockedIn={emp.isClockedIn} isOnBreak={emp.isOnBreak} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium truncate">{emp.name}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {emp.isOnBreak
-                          ? `On break · ${formatSecondsAsHm(emp.breakElapsed)}`
-                          : (emp.department ?? emp.position ?? "—")}
-                      </p>
-                    </div>
-                    {emp.isClockedIn && (
-                      <span className="text-xs font-mono text-muted-foreground shrink-0">
-                        {formatSecondsAsHm(emp.elapsed)}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-      </div>
+      <Sheet open={!!panel} onOpenChange={(open) => !open && setPanel(null)}>
+        <SheetContent>
+          <SheetHeader className="border-b p-6">
+            <SheetTitle>{panelPerson?.name ?? "Employee"}</SheetTitle>
+            <SheetDescription>
+              {panel && panelDayLabel(panel.day)}
+              {panelPerson?.department && ` · ${panelPerson.department}`}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="space-y-4 p-6">
+            {panelEntries.map((entry) => (
+              <EntryDetails key={entry.id} entry={entry} actions={entryActions} />
+            ))}
+            {panelEntries.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No time recorded this day
+                {panel?.day === today && panelLive?.shiftStart
+                  ? `. Their shift is ${shiftTime(panelLive.shiftStart)}${panelLive.shiftEnd ? `–${shiftTime(panelLive.shiftEnd)}` : ""}.`
+                  : "."}
+              </p>
+            )}
+            {panel && (
+              <a href={`/admin/employees/${panel.employeeId}`} className="inline-block text-sm text-primary underline">
+                Open employee profile
+              </a>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {editEntry && (
         <TimeEntryEditModal
