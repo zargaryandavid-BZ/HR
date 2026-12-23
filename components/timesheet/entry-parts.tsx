@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatBreakTime } from "@/lib/breaks/schedule-helpers";
 import { timeToMinutes } from "@/lib/schedule";
 import { companyMinutesOfDay, formatCompanyDate, formatCompanyTime } from "@/lib/time/company-time";
-import { LATE_GRACE_MINUTES, type DayPlan } from "@/lib/time/day-plan-types";
+import { AUTO_CLOCK_OUT_NOTE, LATE_GRACE_MINUTES, type DayPlan } from "@/lib/time/day-plan-types";
 import { formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
 import { ClockPhotosButton, type KioskEventRow } from "./clock-photos-dialog";
 import { EditHistory } from "./edit-history";
@@ -35,6 +35,7 @@ export type TimeEntryRow = {
   clockOut: string | null;
   hoursWorked: number | null;
   status: string;
+  notes?: string | null;
   employee: {
     id: string;
     firstName: string;
@@ -53,6 +54,9 @@ export type TimeEntryRow = {
   plan?: DayPlan | null;
 };
 
+/** The system clocked this shift out at its scheduled end */
+export const isAutoClockedOut = (e: TimeEntryRow) => !!e.notes?.includes(AUTO_CLOCK_OUT_NOTE);
+
 export const entryName = (e: TimeEntryRow) => `${e.employee.firstName} ${e.employee.lastName}`;
 export const entryDay = (e: TimeEntryRow) => formatCompanyDate(new Date(e.clockIn));
 export const timeOf = (iso: string) => formatCompanyTime(new Date(iso));
@@ -66,6 +70,7 @@ export function entryIssues(entry: TimeEntryRow, today = formatCompanyDate(new D
   const late = entry.plan?.minutesLate ?? 0;
   if (late > LATE_GRACE_MINUTES) issues.push(lateLabel(late));
   if (!entry.clockOut && entryDay(entry) < today) issues.push("No clock-out");
+  if (isAutoClockedOut(entry)) issues.push("Auto clocked out");
   const toReview = (entry.kioskEvents ?? []).filter((k) => k.needsReview && !k.reviewedAt).length;
   if (toReview > 0) issues.push(toReview === 1 ? "1 photo to check" : `${toReview} photos to check`);
   if (entry.status === "FLAGGED") issues.push("Flagged");
@@ -230,6 +235,16 @@ export function EntryDetails({ entry, actions }: { entry: TimeEntryRow; actions:
 
       <div>
         <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Changes and notes</p>
+        {entry.notes && (
+          <p
+            className={
+              "mb-2 whitespace-pre-wrap rounded-md px-3 py-2 text-sm " +
+              (isAutoClockedOut(entry) ? "bg-amber-50 text-amber-900" : "bg-muted/40")
+            }
+          >
+            {entry.notes}
+          </p>
+        )}
         <EditHistory entryId={entry.id} />
       </div>
 

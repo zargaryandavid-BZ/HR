@@ -30,6 +30,7 @@ import {
   EntryDetails,
   PlannedBreaks,
   entryDay,
+  isAutoClockedOut,
   isCleanToApprove,
   shiftTime,
   statusBadgeVariant,
@@ -502,6 +503,14 @@ export function AdminLiveBoard() {
                           {entry.clockOut
                             ? formatDisplayDateTime(entry.clockOut)
                             : "—"}
+                          {isAutoClockedOut(entry) && (
+                            <span
+                              className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
+                              title={entry.notes ?? undefined}
+                            >
+                              Auto clocked out
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-2">
                           {entry.hoursWorked != null ? formatHoursAsHm(entry.hoursWorked) : "—"}

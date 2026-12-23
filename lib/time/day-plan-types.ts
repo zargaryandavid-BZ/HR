@@ -1,3 +1,6 @@
+/** Start of the note left on a time entry the system clocked out at the shift end; the Timesheet tags entries by it */
+export const AUTO_CLOCK_OUT_NOTE = "Clocked out automatically";
+
 /** Minutes after the scheduled start before someone counts as late */
 export const LATE_GRACE_MINUTES = 5;
 

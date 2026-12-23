@@ -44,8 +44,8 @@ function offsetMs(date: Date): number {
 }
 
 /** The instant at which the company-timezone wall clock reads the given time (DST-safe) */
-function zonedTimeToUtc(year: number, month: number, day: number): Date {
-  const guess = Date.UTC(year, month - 1, day); // Date.UTC normalises overflowing days/months
+function zonedTimeToUtc(year: number, month: number, day: number, hour = 0, minute = 0): Date {
+  const guess = Date.UTC(year, month - 1, day, hour, minute); // Date.UTC normalises overflowing values
   const first = guess - offsetMs(new Date(guess));
   const second = guess - offsetMs(new Date(first));
   return new Date(second);
@@ -101,6 +101,14 @@ export function companyDateRange(from: string, to: string): { start: Date; end: 
   const start = zonedTimeToUtc(Number(a[1]), Number(a[2]), Number(a[3]));
   const end = new Date(zonedTimeToUtc(Number(b[1]), Number(b[2]), Number(b[3]) + 1).getTime() - 1);
   return { start, end };
+}
+
+/** The instant the company wall clock reads `hhmm` ("HH:MM") on `day` ("yyyy-MM-dd"); null if malformed */
+export function companyDateTime(day: string, hhmm: string): Date | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const t = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  if (!d || !t) return null;
+  return zonedTimeToUtc(Number(d[1]), Number(d[2]), Number(d[3]), Number(t[1]), Number(t[2]));
 }
 
 /** Minutes since midnight on the company wall clock */
