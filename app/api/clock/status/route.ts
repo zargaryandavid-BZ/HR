@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getEmployeeSession } from "@/lib/employee-session";
 import { apiSuccess, apiError } from "@/lib/api-response";
+import { DAY_PLAN_SELECT, getDayPlan } from "@/lib/time/day-plan";
 
 export async function GET() {
   try {
@@ -43,6 +44,13 @@ export async function GET() {
       );
     }
 
+    // Today's shift end and planned break times, for the clock card
+    const employee = await prisma.employee.findUnique({
+      where: { id: session.employeeId },
+      select: DAY_PLAN_SELECT,
+    });
+    const plan = employee ? getDayPlan(employee, entry.clockIn) : null;
+
     const openBreak = entry.breaks.find((b) => !b.endedAt);
     const elapsed = Math.floor((Date.now() - entry.clockIn.getTime()) / 1000);
     const breakElapsed = openBreak
@@ -70,6 +78,7 @@ export async function GET() {
         elapsed,
         breakElapsed,
         breakSummary,
+        plan,
         lastEntry: null,
       })
     );

@@ -4,6 +4,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, Coffee, Utensils, LogOut, LogIn } from "lucide-react";
 import { formatElapsed } from "@/lib/time/hours-worked";
+import { formatCompanyTime } from "@/lib/time/company-time";
+import { formatBreakTime } from "@/lib/breaks/schedule-helpers";
+import type { DayPlan, DayPlanBreak } from "@/lib/time/day-plan-types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +22,7 @@ type ClockStatus = {
     durationMin: number | null;
     isOpen: boolean;
   }>;
+  plan?: DayPlan | null;
   lastEntry: {
     clockIn: string;
     clockOut: string | null;
@@ -26,6 +30,30 @@ type ClockStatus = {
     breaks: Array<{ durationMin: number | null }>;
   } | null;
 };
+
+/** Planned breaks of one type with whether each was already taken (in order) */
+function plannedOf(status: ClockStatus | undefined, type: "REST" | "MEAL") {
+  const planned = (status?.plan?.breaks ?? []).filter((b) => b.type === type);
+  const taken = (status?.breakSummary ?? []).filter((b) => b.breakType === type).length;
+  return planned.map((b, i) => ({ ...b, done: i < taken }));
+}
+
+/** "12:00 PM" or "12:00 PM (start by 1:55 PM)" */
+function breakWhen(b: DayPlanBreak): string {
+  if (!b.time) return b.latest ? `start by ${formatBreakTime(b.latest)}` : "";
+  return b.latest && b.latest !== b.time
+    ? `${formatBreakTime(b.time)} (start by ${formatBreakTime(b.latest)})`
+    : formatBreakTime(b.time);
+}
+
+/** Confirm text for a break, naming the next planned time when there is one */
+function breakPrompt(status: ClockStatus | undefined, type: "REST" | "MEAL"): string {
+  const label = type === "MEAL" ? "meal" : "rest";
+  const next = plannedOf(status, type).find((b) => !b.done);
+  if (!next) return `Start a ${label} break?`;
+  const when = breakWhen(next);
+  return `Start your ${label} break? ${when ? `Planned: ${when}, ` : ""}${next.minutes} min.`;
+}
 
 type PostClockOutData = {
   hoursWorked: number;
@@ -278,42 +306,48 @@ export function EmployeeClockWidget() {
                 <div>
                   <p className="text-sm font-semibold text-blue-800">Clocked In</p>
                   <p className="text-xs font-mono text-blue-600">{formatElapsed(elapsed)}</p>
+                  {status.currentEntry && (
+                    <p className="text-xs text-blue-700">
+                      Since {formatCompanyTime(new Date(status.currentEntry.clockIn))}
+                      {status.plan?.shiftEnd && <> · Shift ends {formatBreakTime(status.plan.shiftEnd)}</>}
+                    </p>
+                  )}
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+              <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-2.5">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-11 border-slate-300 text-slate-600 text-sm sm:h-8 sm:text-xs"
+                  className="h-12 border-slate-300 text-base text-slate-700 sm:h-11 sm:px-5 sm:text-sm"
                   onClick={() =>
                     setConfirm({
                       label: "Start Rest Break",
-                      description: "Start a rest break?",
+                      description: breakPrompt(status, "REST"),
                       onConfirm: () => startBreak("REST"),
                     })
                   }
                   disabled={!!loading || !!confirm}
                 >
-                  <Coffee className="h-3 w-3 mr-1" /> Rest
+                  <Coffee className="mr-1.5 h-5 w-5" /> Rest
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-11 border-slate-300 text-slate-600 text-sm sm:h-8 sm:text-xs"
+                  className="h-12 border-slate-300 text-base text-slate-700 sm:h-11 sm:px-5 sm:text-sm"
                   onClick={() =>
                     setConfirm({
                       label: "Start Meal Break",
-                      description: "Start a meal break?",
+                      description: breakPrompt(status, "MEAL"),
                       onConfirm: () => startBreak("MEAL"),
                     })
                   }
                   disabled={!!loading || !!confirm}
                 >
-                  <Utensils className="h-3 w-3 mr-1" /> Meal
+                  <Utensils className="mr-1.5 h-5 w-5" /> Meal
                 </Button>
                 <Button
                   size="sm"
-                  className="h-11 bg-red-500 hover:bg-red-600 text-white text-sm sm:h-8 sm:text-xs"
+                  className="h-12 bg-red-500 text-base text-white hover:bg-red-600 sm:h-11 sm:px-5 sm:text-sm"
                   onClick={() =>
                     setConfirm({
                       label: "Clock Out",
@@ -323,10 +357,11 @@ export function EmployeeClockWidget() {
                   }
                   disabled={!!loading || !!confirm}
                 >
-                  <LogOut className="h-3 w-3 mr-1" /> Clock Out
+                  <LogOut className="mr-1.5 h-5 w-5" /> Clock Out
                 </Button>
               </div>
             </div>
+            <PlannedBreaksLine status={status} />
           </CardContent>
         </Card>
       </>
@@ -397,5 +432,29 @@ export function EmployeeClockWidget() {
         </CardContent>
       </Card>
     </>
+  );
+}
+
+/** "Meal 12:00 PM · Rest 10:30 AM, 1:30 PM", with taken breaks crossed out */
+function PlannedBreaksLine({ status }: { status: ClockStatus }) {
+  const groups = (["MEAL", "REST"] as const)
+    .map((type) => ({ type, items: plannedOf(status, type).filter((b) => b.time || b.latest) }))
+    .filter((g) => g.items.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-blue-200 pt-3 text-sm text-blue-900">
+      {groups.map(({ type, items }) => (
+        <span key={type} className="inline-flex items-center gap-1.5">
+          {type === "MEAL" ? <Utensils className="h-4 w-4 text-blue-600" /> : <Coffee className="h-4 w-4 text-blue-600" />}
+          <span className="font-medium">{type === "MEAL" ? "Meal" : "Rest"}</span>
+          {items.map((b, i) => (
+            <span key={i} className={b.done ? "text-blue-400 line-through" : undefined}>
+              {breakWhen(b)}
+              {i < items.length - 1 ? "," : ""}
+            </span>
+          ))}
+        </span>
+      ))}
+    </div>
   );
 }
