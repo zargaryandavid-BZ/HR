@@ -41,6 +41,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDisplayDate, formatStoredDateRange, parseStoredDateLocal } from "@/lib/dates";
 
+/** Every "Request…" button in this section is the same size */
+const REQUEST_BUTTON_CLASS = "h-8 w-36 shrink-0 justify-center text-xs";
+
 type Balance = {
   id: string;
   leaveTypeId: string;
@@ -447,7 +450,7 @@ export function EmployeeLeaveSection() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 shrink-0 text-xs"
+                        className={REQUEST_BUTTON_CLASS}
                         disabled={b.canUseLeave === false}
                         onClick={() => openRequestForType(b.leaveTypeId)}
                       >
@@ -521,7 +524,7 @@ export function EmployeeLeaveSection() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-7 w-[7.75rem] shrink-0 justify-center text-xs"
+                      className={REQUEST_BUTTON_CLASS}
                       onClick={() => openRequestForType(b.leaveTypeId)}
                     >
                       {requestButtonLabel(b.leaveTypeName)}
