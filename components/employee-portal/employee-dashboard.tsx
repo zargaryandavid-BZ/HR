@@ -100,8 +100,9 @@ export function EmployeeDashboard() {
 
         {/* Main content */}
         <main className="order-2 flex-1 min-w-0 space-y-4 md:order-none">
-          <EmployeeClockWidget />
-          <EmployeeDayPlan />
+          <EmployeeClockWidget>
+            <EmployeeDayPlan bare />
+          </EmployeeClockWidget>
           <EmployeeTimeHistory />
           <OnboardingTasksBanner />
           <EmployeeLeaveSection />
