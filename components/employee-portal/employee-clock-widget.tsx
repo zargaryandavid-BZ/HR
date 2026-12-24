@@ -216,7 +216,7 @@ export function EmployeeClockWidget() {
           <Card className="mb-2 border-orange-200 bg-orange-50">
             <CardContent className="py-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium text-orange-800">{confirm.description}</p>
-              <div className="flex gap-2 shrink-0">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                 <Button
                   size="sm"
                   variant="outline"
@@ -276,7 +276,7 @@ export function EmployeeClockWidget() {
           <Card className="mb-2 border-orange-200 bg-orange-50">
             <CardContent className="py-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium text-orange-800">{confirm.description}</p>
-              <div className="flex gap-2 shrink-0">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                 <Button
                   size="sm"
                   variant="outline"
@@ -314,7 +314,7 @@ export function EmployeeClockWidget() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
                 <Button
                   size="sm"
                   variant="outline"
@@ -347,7 +347,7 @@ export function EmployeeClockWidget() {
                 </Button>
                 <Button
                   size="sm"
-                  className="h-12 bg-red-500 text-base text-white hover:bg-red-600 sm:h-11 sm:px-5 sm:text-sm"
+                  className="col-span-2 h-12 bg-red-500 text-base text-white hover:bg-red-600 sm:h-11 sm:px-5 sm:text-sm"
                   onClick={() =>
                     setConfirm({
                       label: "Clock Out",
@@ -375,7 +375,7 @@ export function EmployeeClockWidget() {
         <Card className="mb-2 border-orange-200 bg-orange-50">
           <CardContent className="py-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-medium text-orange-800">{confirm.description}</p>
-            <div className="flex gap-2 shrink-0">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
               <Button
                 size="sm"
                 variant="outline"
