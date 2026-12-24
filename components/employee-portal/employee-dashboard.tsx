@@ -19,6 +19,7 @@ import { UserCog } from "lucide-react";
 import { EmployeeClockWidget } from "./employee-clock-widget";
 import { ImportantDatesPanel } from "./important-dates-panel";
 import { EmployeeDayPlan } from "./employee-day-plan";
+import { EmployeeCalendar } from "./employee-calendar";
 import { EmployeeTimeHistory } from "./employee-time-history";
 import { COMPANY_NAME } from "@/lib/branding";
 
@@ -103,6 +104,7 @@ export function EmployeeDashboard() {
           <EmployeeClockWidget>
             <EmployeeDayPlan bare />
           </EmployeeClockWidget>
+          <EmployeeCalendar />
           <EmployeeTimeHistory />
           <OnboardingTasksBanner />
           <EmployeeLeaveSection />
