@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { openLeaveYearForEmployee } from "@/lib/leave/year-open";
 import {
   DEFAULT_ACCRUAL_POLICY,
   HOURS_PER_WORK_DAY,
@@ -22,12 +23,17 @@ export function hoursToAllowanceDays(balanceHours: number): number {
   return balanceHours / HOURS_PER_WORK_DAY;
 }
 
-/** Ensure a current-year leave balance row exists for an accrual leave type */
+/** Ensure a current-year leave balance row exists for an accrual leave type, carrying last year over */
 export async function ensureAccrualBalance(
   employeeId: string,
   leaveTypeId: string,
   year = new Date().getFullYear()
 ) {
+  const key = { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } };
+  const existing = await prisma.leaveBalance.findUnique({ where: key });
+  if (existing) return existing;
+  // First touch of a new year: carry last year's unused hours over before anything else
+  await openLeaveYearForEmployee(employeeId, year);
   return prisma.leaveBalance.upsert({
     where: {
       employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year },

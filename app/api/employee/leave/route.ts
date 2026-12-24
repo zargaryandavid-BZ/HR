@@ -94,9 +94,9 @@ export async function GET() {
             accrualHoursWorked: b.accrualHoursWorked,
             hoursWorkedPerAccrual: policy?.hoursWorkedPerAccrual ?? 30,
             hoursEarnedPerAccrual: policy?.hoursEarnedPerAccrual ?? 1,
-            ptoRolloverCapHours:
-              lt.slug === "pto" ? (policy?.ptoRolloverCapHours ?? 40) : null,
-            fullRollover: lt.slug === "sick",
+            // Unused PTO and sick both carry over in full (see lib/leave/year-open.ts)
+            ptoRolloverCapHours: null,
+            fullRollover: isAccrued,
             canUseLeave: isAccrued ? leaveEligible : true,
             daysUntilEligible: isAccrued && !leaveEligible ? daysUntilEligible : 0,
             eligibleDate: isAccrued ? eligibleDate.toISOString() : null,
@@ -118,9 +118,9 @@ export async function GET() {
             accrualHoursWorked: 0,
             hoursWorkedPerAccrual: policy?.hoursWorkedPerAccrual ?? 30,
             hoursEarnedPerAccrual: policy?.hoursEarnedPerAccrual ?? 1,
-            ptoRolloverCapHours:
-              lt.slug === "pto" ? (policy?.ptoRolloverCapHours ?? 40) : null,
-            fullRollover: lt.slug === "sick",
+            // Unused PTO and sick both carry over in full (see lib/leave/year-open.ts)
+            ptoRolloverCapHours: null,
+            fullRollover: isAccrued,
             canUseLeave: isAccrued ? leaveEligible : true,
             daysUntilEligible: isAccrued && !leaveEligible ? daysUntilEligible : 0,
             eligibleDate: isAccrued ? eligibleDate.toISOString() : null,

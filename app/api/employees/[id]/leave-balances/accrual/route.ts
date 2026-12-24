@@ -55,7 +55,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       const slug = balance.leaveType.slug as "pto" | "sick";
       const cap =
         slug === "pto" ? policy.ptoAccrualCapHours : policy.sickAccrualCapHours;
-      const rolloverCap = slug === "pto" ? policy.ptoRolloverCapHours : null;
+      // Unused PTO and sick both carry over in full (see lib/leave/year-open.ts)
+      const rolloverCap = null;
       const hoursToNextAccrual =
         policy.hoursWorkedPerAccrual -
         (balance.accrualHoursWorked % policy.hoursWorkedPerAccrual);
@@ -76,7 +77,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         hoursEarnedPerAccrual: policy.hoursEarnedPerAccrual,
         hoursToNextAccrual,
         rolloverCapHours: rolloverCap,
-        fullRollover: slug === "sick",
+        fullRollover: true,
         lastAccrualAt: balance.lastAccrualAt?.toISOString() ?? null,
       };
     });

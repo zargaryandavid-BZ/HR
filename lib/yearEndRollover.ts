@@ -1,89 +1,40 @@
 import { prisma } from "@/lib/prisma";
-import { hoursToAllowanceDays } from "@/lib/accrual";
+import { openLeaveYearForEmployee } from "@/lib/leave/year-open";
 
-/** Run year-end PTO forfeiture and sick leave rollover logging for all active employees */
-export async function runYearEndRollover() {
+/** The year to open: the cron fires on Dec 31 (UTC), so look a day ahead */
+export function rolloverTargetYear(now = new Date()): number {
+  return new Date(now.getTime() + 24 * 3600_000).getUTCFullYear();
+}
+
+/**
+ * Year-end rollover for all active employees.
+ * Opens next year's balances from the balances as recorded (no recalculation,
+ * so nobody's hours jump on Dec 31): unused PTO and sick carry over in full,
+ * up to each earning cap; other leave types start at their yearly allowance.
+ * Safe to run more than once: rows that already exist are left alone.
+ */
+export async function runYearEndRollover(now = new Date()) {
+  const year = rolloverTargetYear(now);
+
   const employees = await prisma.employee.findMany({
     where: { status: "ACTIVE" },
-    include: {
-      position: { include: { accrualPolicy: true } },
-      leaveBalances: {
-        where: { year: new Date().getFullYear() },
-        include: { leaveType: { select: { slug: true, name: true } } },
-      },
-    },
+    select: { id: true },
   });
 
-  let processed = 0;
+  let opened = 0;
+  let carriedHours = 0;
+  const failed: string[] = [];
 
-  for (const employee of employees) {
-    const policy = employee.position?.accrualPolicy;
-    if (!policy) continue;
-
-    for (const balance of employee.leaveBalances) {
-      const slug = balance.leaveType.slug;
-      if (!slug) continue;
-
-      if (slug === "sick") {
-        await prisma.leaveAccrualLog.create({
-          data: {
-            employeeId: employee.id,
-            leaveTypeId: balance.leaveTypeId,
-            type: "YEAR_END_ROLLOVER",
-            hoursEarned: 0,
-            balanceAfter: balance.balanceHours,
-            note: `Year-end rollover: sick leave carries over in full (${balance.balanceHours} hrs)`,
-          },
-        });
-        await prisma.leaveBalance.update({
-          where: { id: balance.id },
-          data: { yearStartBalance: balance.balanceHours },
-        });
-        processed++;
-      }
-
-      if (slug === "pto") {
-        const rolloverCap = policy.ptoRolloverCapHours;
-        if (balance.balanceHours > rolloverCap) {
-          const forfeited = balance.balanceHours - rolloverCap;
-          await prisma.leaveBalance.update({
-            where: { id: balance.id },
-            data: {
-              balanceHours: rolloverCap,
-              allowance: hoursToAllowanceDays(rolloverCap),
-              yearStartBalance: rolloverCap,
-            },
-          });
-          await prisma.leaveAccrualLog.create({
-            data: {
-              employeeId: employee.id,
-              leaveTypeId: balance.leaveTypeId,
-              type: "YEAR_END_ROLLOVER",
-              hoursEarned: -forfeited,
-              balanceAfter: rolloverCap,
-              note: `Year-end: ${balance.balanceHours} hrs → ${rolloverCap} hrs (${forfeited} hrs forfeited, rollover cap: ${rolloverCap} hrs)`,
-            },
-          });
-        } else {
-          await prisma.leaveBalance.update({
-            where: { id: balance.id },
-            data: { yearStartBalance: balance.balanceHours },
-          });
-          await prisma.leaveAccrualLog.create({
-            data: {
-              employeeId: employee.id,
-              leaveTypeId: balance.leaveTypeId,
-              type: "YEAR_END_ROLLOVER",
-              hoursEarned: 0,
-              balanceAfter: balance.balanceHours,
-              note: `Year-end rollover: ${balance.balanceHours} hrs carried over (under cap)`,
-            },
-          });
-        }
-        processed++;
-      }
+  for (const { id } of employees) {
+    try {
+      const created = await openLeaveYearForEmployee(id, year);
+      opened += created.length;
+      carriedHours += created.reduce((sum, c) => sum + (c.carriedHours ?? 0), 0);
+    } catch (error) {
+      console.error("[year-end-rollover]", id, error);
+      failed.push(id);
     }
   }
 
-  return { processed };
+  return { year, employees: employees.length, balancesOpened: opened, carriedHours, failed };
 }

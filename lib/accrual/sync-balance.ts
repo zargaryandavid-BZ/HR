@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hoursToAllowanceDays, ensureAccrualBalance } from "@/lib/accrual";
 import { resolveHoursWorkedForAccrual } from "@/lib/accrual/hours-estimate";
 import { resolveAccrualPolicy } from "@/lib/accrual/resolve-policy";
+import { balanceWithCarryOver, previousYearBalance } from "@/lib/leave/year-open";
 
 type AccrualPolicyLike = Pick<
   AccrualPolicy,
@@ -17,7 +18,10 @@ function calculateEarnedHours(totalHoursWorked: number, policy: AccrualPolicyLik
  * Recalculate PTO/sick balanceHours from hours worked (time entries or schedule estimate).
  * Leave usage is tracked separately via usedDays/pendingDays on approved/pending requests.
  */
-export async function syncAccrualBalancesFromHoursWorked(employeeId: string): Promise<void> {
+export async function syncAccrualBalancesFromHoursWorked(
+  employeeId: string,
+  year = new Date().getFullYear()
+): Promise<void> {
   const employee = await prisma.employee.findUnique({
     where: { id: employeeId },
     select: { position: { include: { accrualPolicy: true } } },
@@ -30,7 +34,6 @@ export async function syncAccrualBalancesFromHoursWorked(employeeId: string): Pr
   if (hoursWorked <= 0) return;
 
   const hoursEarned = calculateEarnedHours(hoursWorked, policy);
-  const year = new Date().getFullYear();
   const now = new Date();
 
   for (const leaveTypeSlug of ["pto", "sick"] as const) {
@@ -41,9 +44,19 @@ export async function syncAccrualBalancesFromHoursWorked(employeeId: string): Pr
 
     const cap =
       leaveTypeSlug === "pto" ? policy.ptoAccrualCapHours : policy.sickAccrualCapHours;
-    const cappedHours = Math.min(hoursEarned, cap);
-
     const balance = await ensureAccrualBalance(employeeId, leaveType.id, year);
+    // A year opened with a carry-over keeps it and adds this year's hours on top
+    const prev = await previousYearBalance(employeeId, leaveType.id, year);
+    const cappedHours = prev
+      ? balanceWithCarryOver({
+          lifetimeHoursWorked: hoursWorked,
+          lastYearHoursWorked: prev.accrualHoursWorked,
+          startBalance: balance.yearStartBalance,
+          hoursWorkedPerAccrual: policy.hoursWorkedPerAccrual,
+          hoursEarnedPerAccrual: policy.hoursEarnedPerAccrual,
+          cap,
+        })
+      : Math.min(hoursEarned, cap);
 
     const hoursWorkedChanged =
       Math.abs(balance.accrualHoursWorked - hoursWorked) > 0.01;
@@ -56,7 +69,7 @@ export async function syncAccrualBalancesFromHoursWorked(employeeId: string): Pr
       data: {
         balanceHours: cappedHours,
         allowance: hoursToAllowanceDays(cappedHours),
-        accrualHoursEarned: cappedHours,
+        accrualHoursEarned: cappedHours - (prev ? balance.yearStartBalance : 0),
         accrualHoursWorked: hoursWorked,
         lastAccrualAt: now,
       },

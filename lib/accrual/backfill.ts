@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hoursToAllowanceDays, ensureAccrualBalance } from "@/lib/accrual";
 import type { AccrualLeaveSlug } from "@/lib/accrual/constants";
 import { resolveHoursWorkedForAccrual } from "@/lib/accrual/hours-estimate";
+import { balanceWithCarryOver, previousYearBalance } from "@/lib/leave/year-open";
 
 export type AccrualBackfillResult = {
   employeeId: string;
@@ -67,9 +68,19 @@ export async function backfillEmployeeAccrual(
 
     const cap =
       leaveTypeSlug === "pto" ? policy.ptoAccrualCapHours : policy.sickAccrualCapHours;
-    const cappedHours = Math.min(hoursEarned, cap);
-
     const balance = await ensureAccrualBalance(employeeId, leaveType.id, year);
+    // Keep any carry-over from last year; only this year's hours are recounted
+    const prev = await previousYearBalance(employeeId, leaveType.id, year);
+    const cappedHours = prev
+      ? balanceWithCarryOver({
+          lifetimeHoursWorked: hoursWorked,
+          lastYearHoursWorked: prev.accrualHoursWorked,
+          startBalance: balance.yearStartBalance,
+          hoursWorkedPerAccrual: policy.hoursWorkedPerAccrual,
+          hoursEarnedPerAccrual: policy.hoursEarnedPerAccrual,
+          cap,
+        })
+      : Math.min(hoursEarned, cap);
 
     await prisma.$transaction([
       prisma.leaveBalance.update({
@@ -77,7 +88,7 @@ export async function backfillEmployeeAccrual(
         data: {
           balanceHours: cappedHours,
           allowance: hoursToAllowanceDays(cappedHours),
-          accrualHoursEarned: cappedHours,
+          accrualHoursEarned: cappedHours - (prev ? balance.yearStartBalance : 0),
           accrualHoursWorked: hoursWorked,
           lastAccrualAt: now,
         },
