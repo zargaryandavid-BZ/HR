@@ -266,7 +266,7 @@ export function EmployeeTimeHistory() {
 
   if (isLoading) {
     return (
-      <EmployeeDashboardSection title="Time History" defaultOpen={true}>
+      <EmployeeDashboardSection title="Attendance History" defaultOpen={false}>
         <div className="space-y-3">
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-12 w-full" />
@@ -278,7 +278,7 @@ export function EmployeeTimeHistory() {
 
   if (!entries || entries.length === 0) {
     return (
-      <EmployeeDashboardSection title="Time History" defaultOpen={true}>
+      <EmployeeDashboardSection title="Attendance History" defaultOpen={false}>
         <p className="text-sm text-muted-foreground">No time entries in the last 4 weeks.</p>
       </EmployeeDashboardSection>
     );
@@ -294,7 +294,7 @@ export function EmployeeTimeHistory() {
   );
 
   return (
-    <EmployeeDashboardSection title="Time History" defaultOpen={true}>
+    <EmployeeDashboardSection title="Attendance History" defaultOpen={false}>
       <div className="space-y-5">
         {/* Today's Timeline */}
         {todayEntry ? (

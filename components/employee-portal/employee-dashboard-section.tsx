@@ -22,7 +22,7 @@ export function EmployeeDashboardSection({
   children,
   className,
   contentClassName,
-  defaultOpen = true,
+  defaultOpen = false,
 }: EmployeeDashboardSectionProps) {
   const [visible, setVisible] = useState(defaultOpen);
 
