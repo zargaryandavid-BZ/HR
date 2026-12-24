@@ -5,8 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { formatDateRange } from "@/lib/leave/working-days";
 import { formatEmployeeName } from "@/lib/utils";
+import { formatDisplayDate } from "@/lib/dates";
+import { AUTO_CLOCK_OUT_NOTE } from "@/lib/time/day-plan-types";
+import { formatCompanyTime } from "@/lib/time/company-time";
 
 const APPROVER_ROLES: Role[] = ["HR_ADMIN", "SUPER_ADMIN", "MANAGER"];
+const ADMIN_ROLES: Role[] = ["HR_ADMIN", "SUPER_ADMIN"];
+/** Auto clock-outs older than this drop off the admin bell even if never approved */
+const AUTO_CLOCK_OUT_ALERT_DAYS = 14;
 
 type NotificationItem = {
   id: string;
@@ -44,13 +50,18 @@ export async function GET(request: NextRequest) {
       };
 
       const excludeLeavePending = APPROVER_ROLES.includes(session.role);
+      // Admins see auto clock-outs from the live list below, so skip the stored copies
+      const excludedTypes = [
+        ...(excludeLeavePending ? ["LEAVE_PENDING_APPROVAL"] : []),
+        ...(ADMIN_ROLES.includes(session.role) ? ["AUTO_CLOCK_OUT"] : []),
+      ];
 
       const [employeeNotifications, employeeUnreadCount] = await Promise.all([
         prisma.notification.findMany({
           where: {
             ...employeeWhere,
-            ...(excludeLeavePending && {
-              eventType: { not: "LEAVE_PENDING_APPROVAL" },
+            ...(excludedTypes.length > 0 && {
+              eventType: { notIn: excludedTypes },
             }),
           },
           orderBy: { createdAt: "desc" },
@@ -61,8 +72,8 @@ export async function GET(request: NextRequest) {
             employeeId: session.employeeId,
             channel: "IN_APP",
             status: { not: "READ" },
-            ...(excludeLeavePending && {
-              eventType: { not: "LEAVE_PENDING_APPROVAL" },
+            ...(excludedTypes.length > 0 && {
+              eventType: { notIn: excludedTypes },
             }),
           },
         }),
@@ -124,6 +135,51 @@ export async function GET(request: NextRequest) {
 
       notifications.unshift(...leaveAlerts);
       unreadCount += pendingCount;
+    }
+
+    if (ADMIN_ROLES.includes(session.role)) {
+      // Shifts the system closed that nobody has approved yet: stays on the bell until approved
+      const autoWhere = {
+        notes: { contains: AUTO_CLOCK_OUT_NOTE },
+        status: { not: "APPROVED" as const },
+        clockIn: { gte: new Date(Date.now() - AUTO_CLOCK_OUT_ALERT_DAYS * 24 * 3600_000) },
+      };
+      const [autoEntries, autoCount] = await Promise.all([
+        prisma.timeEntry.findMany({
+          where: autoWhere,
+          select: {
+            id: true,
+            clockIn: true,
+            clockOut: true,
+            employee: { select: { firstName: true, lastName: true, preferredName: true } },
+          },
+          orderBy: { clockIn: "desc" },
+          take: limit,
+        }),
+        prisma.timeEntry.count({ where: autoWhere }),
+      ]);
+
+      notifications.push(
+        ...autoEntries.map((e) => ({
+          id: `auto-clock-out-${e.id}`,
+          eventType: "AUTO_CLOCK_OUT",
+          contentSnapshot: {
+            message: `${formatEmployeeName(
+              e.employee.firstName,
+              e.employee.lastName,
+              e.employee.preferredName
+            )} did not clock out on ${formatDisplayDate(e.clockIn)}. The system clocked them out at the shift end${
+              e.clockOut ? `, ${formatCompanyTime(e.clockOut)}` : ""
+            }. Please check the hours.`,
+            href: "/admin/timesheet",
+            actionLabel: "Check hours",
+          },
+          // Show it from when the shift was closed, not when it started
+          createdAt: (e.clockOut ?? e.clockIn).toISOString(),
+          isActionRequired: true,
+        }))
+      );
+      unreadCount += autoCount;
     }
 
     const sorted = notifications

@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatHoursAsHm } from "@/lib/time/hours-worked";
+import { formatCompanyTime } from "@/lib/time/company-time";
 import { entryDay, entryIssues, type TimeEntryRow } from "./entry-parts";
 
 /** "2026-12-20" + n days, as "yyyy-MM-dd" */
@@ -20,7 +22,15 @@ const dayLabel = (day: string, options: Intl.DateTimeFormatOptions) => {
 export const weekRangeLabel = (days: string[]) =>
   `${dayLabel(days[0], { month: "short", day: "numeric" })} – ${dayLabel(days[6], { month: "short", day: "numeric" })}`;
 
-type Cell = { hours: number; open: boolean; issues: string[]; approved: boolean; count: number };
+type Cell = {
+  hours: number;
+  open: boolean;
+  issues: string[];
+  approved: boolean;
+  count: number;
+  /** "9:02 AM – 5:30 PM", one per shift that day */
+  shifts: string[];
+};
 
 function cellFor(entries: TimeEntryRow[], today: string): Cell | null {
   if (entries.length === 0) return null;
@@ -30,6 +40,14 @@ function cellFor(entries: TimeEntryRow[], today: string): Cell | null {
     issues: entries.flatMap((e) => entryIssues(e, today)),
     approved: entries.every((e) => e.status === "APPROVED"),
     count: entries.length,
+    shifts: [...entries]
+      .sort((a, b) => new Date(a.clockIn).getTime() - new Date(b.clockIn).getTime())
+      .map(
+        (e) =>
+          `${formatCompanyTime(new Date(e.clockIn))} – ${
+            e.clockOut ? formatCompanyTime(new Date(e.clockOut)) : entryDay(e) === today ? "still in" : "no clock-out"
+          }`
+      ),
   };
 }
 
@@ -71,6 +89,8 @@ export function WeekGrid({
   const isThisWeek = days.includes(today);
   const dayTotals = days.map(() => 0);
   const issueCount = entries.filter((e) => entryIssues(e, today).length > 0).length;
+  // Hover card with clock in/out times; fixed position so the table's scroll box can't clip it
+  const [hover, setHover] = useState<{ x: number; y: number; cell: Cell } | null>(null);
 
   return (
     <div className="space-y-4">
@@ -107,7 +127,7 @@ export function WeekGrid({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-lg border" onScroll={() => setHover(null)}>
         <table className="w-full min-w-[680px] text-sm">
           <thead>
             <tr className="border-b bg-muted/50 text-xs text-muted-foreground">
@@ -161,7 +181,12 @@ export function WeekGrid({
                           <button
                             type="button"
                             onClick={() => onOpen(person.id, day)}
-                            title={cell.issues.join(" · ") || (cell.approved ? "Approved" : "Not approved yet")}
+                            onMouseEnter={(ev) => {
+                              const r = ev.currentTarget.getBoundingClientRect();
+                              setHover({ x: r.left + r.width / 2, y: r.top, cell });
+                            }}
+                            onMouseLeave={() => setHover(null)}
+                            aria-label={`${person.name}, ${day}: ${cell.shifts.join(", ")}`}
                             className={cn(
                               "flex h-10 w-full items-center justify-center gap-1 rounded-md border text-sm font-medium tabular-nums transition-colors",
                               cell.issues.length > 0
@@ -212,6 +237,25 @@ export function WeekGrid({
           )}
         </table>
       </div>
+      {hover && (
+        <div
+          role="tooltip"
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full rounded-md border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"
+          style={{ left: hover.x, top: hover.y - 6 }}
+        >
+          {hover.cell.shifts.map((shift, i) => (
+            <div key={i} className="whitespace-nowrap">
+              <span className="text-muted-foreground">In – Out </span>
+              <span className="font-medium tabular-nums">{shift}</span>
+            </div>
+          ))}
+          {hover.cell.issues.length > 0 ? (
+            <div className="mt-1 text-amber-800">{hover.cell.issues.join(" · ")}</div>
+          ) : (
+            <div className="mt-1 text-muted-foreground">{hover.cell.approved ? "Approved" : "Not approved yet"}</div>
+          )}
+        </div>
+      )}
       <p className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded border border-amber-300 bg-amber-50" /> Needs a look
@@ -222,7 +266,7 @@ export function WeekGrid({
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded border border-emerald-200 bg-emerald-50" /> Approved
         </span>
-        <span>Click a day to see details, photos and actions.</span>
+        <span>Point at a day to see clock-in and clock-out times. Click it for details, photos and actions.</span>
       </p>
     </div>
   );
