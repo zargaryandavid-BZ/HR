@@ -169,8 +169,11 @@ export function ImportantDatesPanel({
         <div
           ref={panelRef}
           className={cn(
-            "absolute top-full mt-1 z-50 w-[260px] rounded-xl border bg-white shadow-lg overflow-hidden",
-            variant === "icon" ? "right-0" : "left-0",
+            "z-50 overflow-hidden rounded-xl border bg-white shadow-lg",
+            variant === "icon"
+              ? // Phones: full width under the top bar so it never runs off screen
+                "fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1 sm:w-[300px]"
+              : "absolute left-0 top-full mt-1 w-[260px]",
           )}
         >
           {/* Header */}
