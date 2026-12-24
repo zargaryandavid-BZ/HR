@@ -91,9 +91,9 @@ export function ClockQrCard() {
             type="button"
             onClick={() => setFullScreen(true)}
             aria-label="Show QR code full screen"
-            className="mx-auto block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mx-auto block w-full max-w-64 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <QrImage src={qrImage} className="h-40 w-40" />
+            <QrImage src={qrImage} className="aspect-square w-full" />
           </button>
           <Button size="sm" className="w-full" onClick={() => setFullScreen(true)}>
             <Maximize2 className="mr-1.5 h-4 w-4" />
