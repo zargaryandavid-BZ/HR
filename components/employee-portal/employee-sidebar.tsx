@@ -8,7 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { TShirtSize } from "@prisma/client";
 import { ClockQrCard } from "./clock-qr-card";
-import { ImportantDatesPanel } from "./important-dates-panel";
 import { EmployeePreferencesSection } from "./employee-preferences-section";
 import { COMPANY_NAME } from "@/lib/branding";
 
@@ -175,10 +174,6 @@ export function EmployeeSidebar() {
           </p>
         </div>
 
-        {/* Important dates trigger */}
-        <div className="border-t pt-2 -mx-1 px-1">
-          <ImportantDatesPanel />
-        </div>
       </div>
 
       {/* Personal Info — 4 sub-sections with global privacy toggle */}

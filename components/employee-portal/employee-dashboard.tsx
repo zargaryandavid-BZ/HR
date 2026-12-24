@@ -17,6 +17,7 @@ import {
 } from "./employee-notifications-panel";
 import { UserCog } from "lucide-react";
 import { EmployeeClockWidget } from "./employee-clock-widget";
+import { ImportantDatesPanel } from "./important-dates-panel";
 import { EmployeeDayPlan } from "./employee-day-plan";
 import { EmployeeTimeHistory } from "./employee-time-history";
 import { COMPANY_NAME } from "@/lib/branding";
@@ -66,7 +67,10 @@ export function EmployeeDashboard() {
 
         <div className="flex-1" />
 
-        <NotificationBell onClick={() => setNotifOpen(true)} />
+        <div className="flex items-center gap-1">
+          <NotificationBell onClick={() => setNotifOpen(true)} />
+          <ImportantDatesPanel variant="icon" />
+        </div>
 
         {/* Avatar / name + profile link */}
         <button
