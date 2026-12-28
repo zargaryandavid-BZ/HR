@@ -8,7 +8,7 @@ import type { DayPlan } from "@/lib/time/day-plan-types";
 
 /** "My day": late or early, breaks, lunch and finish time. `bare` drops the card, for use inside the clock card */
 export function EmployeeDayPlan({ bare = false }: { bare?: boolean } = {}) {
-  const { data: plan } = useQuery<DayPlan | null>({
+  const { data: plan } = useQuery<(DayPlan & { clockIn?: string | null }) | null>({
     // Under "clock-status" so it refreshes together with the clock widget
     queryKey: ["clock-status", "day-plan"],
     queryFn: async () => {
@@ -31,7 +31,7 @@ export function EmployeeDayPlan({ bare = false }: { bare?: boolean } = {}) {
             <p className="text-sm text-muted-foreground">Your shift starts at {formatBreakTime(plan.shiftStart)}</p>
           )}
         </div>
-        <DayPlanSummary plan={plan} />
+        <DayPlanSummary plan={plan} clockIn={plan.clockIn} />
       </div>
     );
   }
@@ -45,7 +45,7 @@ export function EmployeeDayPlan({ bare = false }: { bare?: boolean } = {}) {
         )}
       </CardHeader>
       <CardContent>
-        <DayPlanSummary plan={plan} />
+        <DayPlanSummary plan={plan} clockIn={plan.clockIn} />
       </CardContent>
     </Card>
   );

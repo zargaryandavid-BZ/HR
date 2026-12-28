@@ -2,6 +2,7 @@ import { Coffee, Flag, Utensils } from "lucide-react";
 import { formatBreakTime } from "@/lib/breaks/schedule-helpers";
 import type { DayPlan, DaySummary } from "@/lib/time/day-plan-types";
 import { cn } from "@/lib/utils";
+import { formatCompanyTime } from "@/lib/time/company-time";
 
 export function formatMinutes(total: number): string {
   const hours = Math.floor(total / 60);
@@ -61,7 +62,7 @@ export function DayFacts({ facts }: { facts: DayFact[] }) {
 }
 
 /** Late or early, break times and finish time for today */
-export function DayPlanSummary({ plan }: { plan: DayPlan }) {
+export function DayPlanSummary({ plan, clockIn }: { plan: DayPlan; clockIn?: string | Date | null }) {
   const { minutesLate, shiftStart, shiftEnd, breaks } = plan;
   const row = "flex items-center gap-3 px-3 py-2 text-sm";
   const icon = "h-4 w-4 shrink-0";
@@ -77,7 +78,10 @@ export function DayPlanSummary({ plan }: { plan: DayPlan }) {
           )}
         >
           <p className="text-lg font-semibold">{lateLabel(minutesLate)}</p>
-          <p className="text-xs">Your shift starts at {formatBreakTime(shiftStart)}</p>
+          <p className="text-xs">
+            {clockIn && <>You clocked in at <span className="font-semibold">{formatCompanyTime(new Date(clockIn))}</span> · </>}
+            Your shift starts at {formatBreakTime(shiftStart)}
+          </p>
         </div>
       )}
 

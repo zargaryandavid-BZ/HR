@@ -21,7 +21,8 @@ export async function GET() {
     if (!employee) return apiError("Not found", "Employee not found", 404);
 
     const plan = entry?.clockOut ? null : getDayPlan(employee, entry?.clockIn ?? null);
-    return Response.json(apiSuccess(plan));
+    // When they clocked in, for the late/early box
+    return Response.json(apiSuccess(plan ? { ...plan, clockIn: entry?.clockIn ?? null } : null));
   } catch {
     return apiError("Server error", "Failed to load today's plan", 500);
   }
