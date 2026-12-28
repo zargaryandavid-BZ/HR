@@ -40,6 +40,7 @@ function EmployeeLoginForm() {
   const [locationStatus, setLocationStatus] = useState<"idle" | "requesting" | "granted" | "denied">("idle");
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const sendButtonRef = useRef<HTMLButtonElement | null>(null);
   // Load employee list on mount
   useEffect(() => {
     fetch("/api/employee/auth/employees")
@@ -81,14 +82,18 @@ function EmployeeLoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ employeeId: selected.id }),
       });
-      if (res.status === 429) {
+      // Stay on this screen unless the text really went out
+      if (!res.ok) {
         const json = await res.json().catch(() => null);
-        setError(json?.message ?? "Too many codes requested. Please wait and try again.");
+        setError(json?.message ?? "We couldn't send the code. Please try again.");
+        return;
       }
       setStep("otp");
       setResendCountdown(30);
       setDigits(Array(6).fill(""));
       setTimeout(() => inputRefs.current[0]?.focus(), 100);
+    } catch {
+      setError("No connection. Check your internet and try again.");
     } finally {
       setLoading(false);
     }
@@ -167,20 +172,23 @@ function EmployeeLoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ employeeId: selected.id }),
       });
-      if (res.status === 429) {
+      if (!res.ok) {
         const json = await res.json().catch(() => null);
-        setError(json?.message ?? "Too many codes requested. Please wait and try again.");
+        setError(json?.message ?? "We couldn't send the code. Please try again.");
+        return;
       }
       setResendCountdown(30);
       setTimeout(() => inputRefs.current[0]?.focus(), 100);
+    } catch {
+      setError("No connection. Check your internet and try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-dvh justify-center overflow-y-auto bg-gradient-to-br from-slate-50 to-slate-100 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:items-center sm:py-8">
-      <div className="w-full max-w-sm">
+    <div className="flex h-dvh justify-center overflow-y-auto overscroll-contain bg-gradient-to-br from-slate-50 to-slate-100 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:py-8">
+      <div className="w-full max-w-sm sm:my-auto">
         {/* Branding */}
         <div className="text-center mb-6 sm:mb-8">
           <div className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-primary text-primary-foreground text-lg sm:text-xl font-bold mb-3 sm:mb-4">
@@ -232,12 +240,19 @@ function EmployeeLoginForm() {
                     {search ? "No employees match your search." : "No employees found."}
                   </p>
                 ) : (
-                  <div className="max-h-[45dvh] overflow-y-auto overscroll-contain divide-y">
+                  <div className="max-h-[min(45dvh,22rem)] overflow-y-auto overscroll-contain divide-y">
                     {filtered.map((emp) => (
                       <button
                         key={emp.id}
                         type="button"
-                        onClick={() => { setSelected(emp); setError(null); }}
+                        onClick={() => {
+                          setSelected(emp);
+                          setError(null);
+                          // Short screens: bring the Send button into view
+                          requestAnimationFrame(() =>
+                            sendButtonRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+                          );
+                        }}
                         aria-pressed={selected?.id === emp.id}
                         className={`w-full min-h-12 flex items-center justify-between gap-3 px-4 py-3 text-base text-left transition-colors ${
                           selected?.id === emp.id
@@ -269,6 +284,7 @@ function EmployeeLoginForm() {
               {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
               <Button
+                ref={sendButtonRef}
                 className="h-12 w-full text-base"
                 onClick={handleSendCode}
                 disabled={!selected || loading}

@@ -47,7 +47,15 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      await sendSms(phone, `Your ${COMPANY_NAME} login code is: ${code}. Expires in 10 minutes.`);
+      const sent = await sendSms(phone, `Your ${COMPANY_NAME} login code is: ${code}. Expires in 10 minutes.`);
+      // Say so when the text didn't go out, instead of leaving them waiting for a code
+      if (!sent) {
+        return apiError(
+          "SMS unavailable",
+          "We couldn't send a text message right now. Please try again in a few minutes or ask HR for help.",
+          503
+        );
+      }
     }
 
     // Always return the same response to prevent enumeration
