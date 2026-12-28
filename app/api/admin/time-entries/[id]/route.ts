@@ -45,6 +45,27 @@ export async function PATCH(
       ? new Date(parsed.data.clockOut)
       : existing.clockOut;
 
+    if (clockOut && clockOut <= clockIn) {
+      return apiError("Validation failed", "Clock out must be after clock in");
+    }
+    if (parsed.data.status === "APPROVED" && !clockOut) {
+      return apiError("Validation failed", "Add a clock-out time before approving");
+    }
+    for (const brk of parsed.data.breaks ?? []) {
+      if (brk._delete) continue;
+      if (brk.endedAt && new Date(brk.endedAt) < new Date(brk.startedAt)) {
+        return apiError("Validation failed", "A break can't end before it starts");
+      }
+    }
+    // Only this entry's own breaks can be changed
+    const ownBreakIds = new Set(existing.breaks.map((b) => b.id));
+    if ((parsed.data.breaks ?? []).some((b) => b.id && !ownBreakIds.has(b.id))) {
+      return apiError("Validation failed", "That break belongs to a different time entry");
+    }
+    // Adding a clock-out to a shift that was still open finishes it
+    const closingOpenShift =
+      !existing.clockOut && !!clockOut && (existing.status === "IN_PROGRESS" || existing.status === "ON_BREAK");
+
     // Apply break mutations inside a transaction
     await prisma.$transaction(async (tx) => {
       if (parsed.data.breaks && parsed.data.breaks.length > 0) {
@@ -85,6 +106,18 @@ export async function PATCH(
         }
       }
 
+      // A break still running when the shift is closed ends at the clock-out
+      if (closingOpenShift && clockOut) {
+        const open = await tx.breakEntry.findMany({ where: { timeEntryId: id, endedAt: null } });
+        for (const b of open) {
+          const endedAt = b.startedAt < clockOut ? clockOut : b.startedAt;
+          await tx.breakEntry.update({
+            where: { id: b.id },
+            data: { endedAt, durationMin: Math.round((endedAt.getTime() - b.startedAt.getTime()) / 60_000) },
+          });
+        }
+      }
+
       // Recalculate hoursWorked after break changes
       let hoursWorked = existing.hoursWorked;
       if (clockOut) {
@@ -100,7 +133,9 @@ export async function PATCH(
           ...(parsed.data.clockIn && { clockIn }),
           ...(parsed.data.clockOut && { clockOut }),
           ...(parsed.data.notes !== undefined && { notes: parsed.data.notes }),
-          ...(parsed.data.status && { status: parsed.data.status }),
+          ...(parsed.data.status
+            ? { status: parsed.data.status }
+            : closingOpenShift && { status: "COMPLETED" as const }),
           ...(clockOut && { hoursWorked }),
           ...(parsed.data.status === "APPROVED" && {
             approvedById: user.id,

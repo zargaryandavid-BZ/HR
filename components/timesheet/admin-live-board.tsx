@@ -32,6 +32,7 @@ import {
   entryDay,
   isAutoClockedOut,
   isCleanToApprove,
+  canApprove,
   shiftTime,
   statusBadgeVariant,
   type LiveEmployee,
@@ -226,37 +227,57 @@ export function AdminLiveBoard() {
     if (clean.length === 0) return;
     if (!window.confirm(`Approve ${clean.length} finished ${clean.length === 1 ? "day" : "days"} with nothing to check?`)) return;
     setApproving(true);
+    let failed = 0;
     // A few at a time, so a big team doesn't flood the server
     for (let i = 0; i < clean.length; i += 5) {
-      await Promise.all(
+      const results = await Promise.all(
         clean.slice(i, i + 5).map((entry) =>
-          fetch(`/api/admin/time-entries/${entry.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reason: "Approved by HR (approve all clean days)", status: "APPROVED" }),
-          })
+          patchEntry(entry.id, { reason: "Approved by HR (approve all clean days)", status: "APPROVED" })
         )
       );
+      failed += results.filter((ok) => !ok).length;
     }
     setApproving(false);
     refreshEntries();
+    if (failed > 0) {
+      window.alert(`${failed} of ${clean.length} days could not be approved. Please try those again.`);
+    }
+  }
+
+  /** Save a change to one entry; false (after telling the user) when it didn't save */
+  async function patchEntry(id: string, body: Record<string, unknown>, showError = false): Promise<boolean> {
+    try {
+      const res = await fetch(`/api/admin/time-entries/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return true;
+      if (showError) {
+        const json = await res.json().catch(() => null);
+        window.alert(json?.message ?? "That change could not be saved. Please try again.");
+      }
+      return false;
+    } catch {
+      if (showError) window.alert("No connection. Check your internet and try again.");
+      return false;
+    }
   }
 
   async function approveEntry(id: string) {
-    await fetch(`/api/admin/time-entries/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "Approved by HR", status: "APPROVED" }),
-    });
+    const entry = entries.find((e) => e.id === id) ?? weekEntries.find((e) => e.id === id);
+    if (
+      entry?.status === "FLAGGED" &&
+      !window.confirm("This day is flagged. Approve it anyway? Only do this after checking the hours are right.")
+    ) {
+      return;
+    }
+    await patchEntry(id, { reason: entry?.status === "FLAGGED" ? "Approved by HR after review" : "Approved by HR", status: "APPROVED" }, true);
     refreshEntries();
   }
 
   async function flagEntry(id: string) {
-    await fetch(`/api/admin/time-entries/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "Flagged by HR", status: "FLAGGED" }),
-    });
+    await patchEntry(id, { reason: "Flagged by HR", status: "FLAGGED" }, true);
     refreshEntries();
   }
 
@@ -557,14 +578,14 @@ export function AdminLiveBoard() {
                         </td>
                         <td className="px-4 py-2">
                           <div className="flex flex-wrap gap-1">
-                            {entry.status === "COMPLETED" && (
+                            {canApprove(entry) && (
                               <Button
                                 size="sm"
                                 variant="outline"
                                 className="text-xs h-7"
                                 onClick={() => approveEntry(entry.id)}
                               >
-                                Approve
+                                {entry.status === "FLAGGED" ? "Approve anyway" : "Approve"}
                               </Button>
                             )}
                             <Button

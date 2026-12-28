@@ -4,6 +4,7 @@ import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { detectAndFlagMissedClockOuts } from "@/lib/time/missed-clockout";
 import { DAY_PLAN_SELECT, getDayPlan } from "@/lib/time/day-plan";
+import { formatCompanyDate } from "@/lib/time/company-time";
 
 export async function GET() {
   try {
@@ -31,6 +32,21 @@ export async function GET() {
       orderBy: [{ firstName: "asc" }],
     });
 
+    // Approved time off covering today, so they don't show as missing.
+    // Leave dates are date-only (stored at UTC midnight/noon), so compare by day.
+    const today = formatCompanyDate(new Date());
+    const dayStart = new Date(`${today}T00:00:00Z`);
+    const leave = await prisma.leaveRequest.findMany({
+      where: {
+        status: "APPROVED",
+        employeeId: { in: employees.map((e) => e.id) },
+        startDate: { lte: new Date(dayStart.getTime() + 86_399_999) },
+        endDate: { gte: dayStart },
+      },
+      select: { employeeId: true, leaveType: { select: { name: true } } },
+    });
+    const onLeave = new Map(leave.map((l) => [l.employeeId, l.leaveType.name]));
+
     const live = employees.map((emp) => {
       const entry = emp.timeEntries[0] ?? null;
       const openBreak = entry?.breaks[0] ?? null;
@@ -52,6 +68,7 @@ export async function GET() {
           : 0,
         shiftStart: plan?.shiftStart ?? null,
         shiftEnd: plan?.shiftEnd ?? null,
+        onLeave: onLeave.get(emp.id) ?? null,
       };
     });
 

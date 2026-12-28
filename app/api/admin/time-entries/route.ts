@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { requireRole } from "@/lib/auth";
 import { DAY_PLAN_SELECT, getDayPlan } from "@/lib/time/day-plan";
+import { formatCompanyDate } from "@/lib/time/company-time";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
 import {
@@ -93,6 +94,14 @@ export async function GET(req: NextRequest) {
       take: 2000,
     });
 
+    // Only the first clock-in of someone's day can be late; coming back after a gap is not
+    const firstOfDay = new Map<string, number>();
+    for (const e of entries) {
+      const key = `${e.employeeId}|${formatCompanyDate(e.clockIn)}`;
+      const t = e.clockIn.getTime();
+      if (!firstOfDay.has(key) || t < firstOfDay.get(key)!) firstOfDay.set(key, t);
+    }
+
     // Late or early, and the breaks the schedule expects, for that day's shift
     const rows = entries.map(({ employee, ...entry }) => {
       const { scheduleType, scheduleConfig, mealBreak1WaiverEnabled, mealBreak2WaiverEnabled, ...publicEmployee } =
@@ -101,7 +110,8 @@ export async function GET(req: NextRequest) {
         { scheduleType, scheduleConfig, mealBreak1WaiverEnabled, mealBreak2WaiverEnabled },
         entry.clockIn
       );
-      return { ...entry, employee: publicEmployee, plan };
+      const isFirst = firstOfDay.get(`${entry.employeeId}|${formatCompanyDate(entry.clockIn)}`) === entry.clockIn.getTime();
+      return { ...entry, employee: publicEmployee, plan: plan && !isFirst ? { ...plan, minutesLate: null } : plan };
     });
 
     return Response.json(apiSuccess(rows));

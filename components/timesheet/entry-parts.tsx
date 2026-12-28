@@ -27,6 +27,8 @@ export type LiveEmployee = {
   /** Today's scheduled shift ("HH:MM"), null when none */
   shiftStart?: string | null;
   shiftEnd?: string | null;
+  /** Approved time off covering today, e.g. "PTO" */
+  onLeave?: string | null;
 };
 
 export type TimeEntryRow = {
@@ -76,6 +78,10 @@ export function entryIssues(entry: TimeEntryRow, today = formatCompanyDate(new D
   if (entry.status === "FLAGGED") issues.push("Flagged");
   return issues;
 }
+
+/** Finished and not approved yet; flagged days can be approved once someone has checked them */
+export const canApprove = (entry: Pick<TimeEntryRow, "status" | "clockOut">) =>
+  !!entry.clockOut && (entry.status === "COMPLETED" || entry.status === "FLAGGED");
 
 /** Finished, not approved yet, nothing to look at */
 export const isCleanToApprove = (entry: TimeEntryRow) =>
@@ -249,9 +255,9 @@ export function EntryDetails({ entry, actions }: { entry: TimeEntryRow; actions:
       </div>
 
       <div className="flex flex-wrap gap-2 border-t pt-3">
-        {entry.status === "COMPLETED" && (
+        {canApprove(entry) && (
           <Button size="sm" onClick={() => actions.onApprove(entry.id)}>
-            Approve
+            {entry.status === "FLAGGED" ? "Approve anyway" : "Approve"}
           </Button>
         )}
         <Button size="sm" variant="outline" onClick={() => actions.onEdit(entry)}>

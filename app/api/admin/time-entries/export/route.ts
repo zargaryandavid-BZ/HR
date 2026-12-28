@@ -6,6 +6,8 @@ import {
   startOfCompanyWeek,
   endOfCompanyWeek,
   startOfCompanyMonth,
+  startOfCompanyDay,
+  endOfCompanyDay,
   endOfCompanyMonth,
   companyDateRange,
   formatCompanyDate,
@@ -57,7 +59,9 @@ export async function GET(req: NextRequest) {
 
     // Ranges follow the office calendar, not the server's UTC clock
     const customRange = range === "custom" && from && to ? companyDateRange(from, to) : null;
-    if (range === "month") {
+    if (range === "today") {
+      start = startOfCompanyDay(now); end = endOfCompanyDay(now);
+    } else if (range === "month") {
       start = startOfCompanyMonth(now); end = endOfCompanyMonth(now);
     } else if (customRange) {
       start = customRange.start; end = customRange.end;

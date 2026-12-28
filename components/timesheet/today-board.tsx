@@ -69,6 +69,9 @@ export function buildTodayRows(live: LiveEmployee[], entries: TimeEntryRow[], no
     } else if (last) {
       state = "done";
       detail = last.clockOut ? `Left at ${timeOf(last.clockOut)}` : "Clocked out";
+    } else if (emp.onLeave) {
+      state = "off";
+      detail = `${emp.onLeave} · approved`;
     } else if (start !== null && nowMin > start + LATE_GRACE_MINUTES) {
       state = "late";
       const missed = end !== null && nowMin > end;
