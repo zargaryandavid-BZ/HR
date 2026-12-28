@@ -17,6 +17,34 @@ export type CalendarEvent = {
   mine?: boolean;
 };
 
+export type AttendanceStatus = "on_time" | "late" | "absent";
+
+/** How a work day went for the signed-in employee */
+export type DayAttendance = {
+  status: AttendanceStatus;
+  /** Still clocked in right now */
+  inProgress: boolean;
+  /** Minutes after the scheduled start (negative = early); null when there is no set start */
+  minutesLate: number | null;
+  /** "9:02 AM", one per clock-in that day */
+  shifts: { in: string; out: string | null }[];
+  /** Paid hours worked that day (open shifts count up to now) */
+  hours: number;
+  /** Break minutes taken */
+  breakMinutes: number;
+  /** Scheduled start and end, "HH:MM" */
+  shiftStart: string | null;
+  shiftEnd: string | null;
+  /** For absences: the time off that covers the day, e.g. "Sick Leave · Approved" */
+  timeOff: string | null;
+};
+
+export const ATTENDANCE_STYLE: Record<AttendanceStatus, { label: string; dot: string; cell: string; card: string }> = {
+  on_time: { label: "On time", dot: "bg-green-500", cell: "border-green-300 bg-green-50", card: "border-green-200 bg-green-50 text-green-900" },
+  late: { label: "Late", dot: "bg-yellow-400", cell: "border-yellow-300 bg-yellow-50", card: "border-yellow-200 bg-yellow-50 text-yellow-900" },
+  absent: { label: "Absent", dot: "bg-red-500", cell: "border-red-300 bg-red-50", card: "border-red-200 bg-red-50 text-red-900" },
+};
+
 export type EmployeeCalendarMonth = {
   /** "yyyy-MM" */
   month: string;
@@ -26,6 +54,8 @@ export type EmployeeCalendarMonth = {
   workWeekdays: number[] | null;
   /** "yyyy-MM-dd" → that day's events */
   days: Record<string, CalendarEvent[]>;
+  /** "yyyy-MM-dd" → how that work day went (past days and today only) */
+  attendance: Record<string, DayAttendance>;
 };
 
 export const CALENDAR_KIND_STYLE: Record<

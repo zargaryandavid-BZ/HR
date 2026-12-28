@@ -5,11 +5,16 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+  ATTENDANCE_STYLE,
   CALENDAR_KIND_STYLE,
+  type AttendanceStatus,
   type CalendarEvent,
   type CalendarEventKind,
+  type DayAttendance,
   type EmployeeCalendarMonth,
 } from "@/lib/calendar/types";
+import { formatHoursAsHm } from "@/lib/time/hours-worked";
+import { formatBreakTime } from "@/lib/breaks/schedule-helpers";
 import { EmployeeDashboardSection } from "./employee-dashboard-section";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -56,11 +61,82 @@ function EventRow({ event }: { event: CalendarEvent }) {
   );
 }
 
-/** Month calendar: holidays, time off, birthdays, anniversaries and important dates */
+/** "24 min late", "5 min early", "On time" */
+function lateText(minutes: number): string {
+  if (Math.abs(minutes) < 1) return "On time";
+  const abs = Math.abs(minutes);
+  const text = abs >= 60 ? `${Math.floor(abs / 60)} hr${abs % 60 ? ` ${abs % 60} min` : ""}` : `${abs} min`;
+  return `${text} ${minutes > 0 ? "late" : "early"}`;
+}
+
+/** Short text in a day cell on wider screens: hours worked, or why it's red */
+function cellText(a: DayAttendance): string {
+  if (a.status === "absent") return a.timeOff ? a.timeOff.split(" · ")[0] : "Absent";
+  if (a.inProgress) return "Working";
+  return formatHoursAsHm(a.hours);
+}
+
+/** Clock in/out, hours and breaks for one day */
+function AttendanceCard({ a }: { a: DayAttendance }) {
+  const style = ATTENDANCE_STYLE[a.status];
+  return (
+    <div className={cn("rounded-lg border px-3 py-2.5 text-sm", style.card)}>
+      <p className="flex items-center gap-2 font-semibold">
+        <span className={cn("h-2.5 w-2.5 rounded-full", style.dot)} />
+        {style.label}
+        {a.status === "late" && a.minutesLate !== null && <span className="font-normal">· {lateText(a.minutesLate)}</span>}
+        {a.inProgress && <span className="font-normal">· working now</span>}
+      </p>
+      {a.shifts.length > 0 ? (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 tabular-nums">
+          {a.shifts.map((s, i) => (
+            <div key={i} className="contents">
+              <dt className="opacity-75">{a.shifts.length > 1 ? `Shift ${i + 1}` : "Clock in / out"}</dt>
+              <dd className="font-medium">
+                {s.in} – {s.out ?? (a.inProgress ? "now" : "no clock-out")}
+              </dd>
+            </div>
+          ))}
+          <dt className="opacity-75">Worked</dt>
+          <dd className="font-medium">
+            {formatHoursAsHm(a.hours)}
+            {a.inProgress && " so far"}
+          </dd>
+          {a.breakMinutes > 0 && (
+            <>
+              <dt className="opacity-75">Breaks</dt>
+              <dd className="font-medium">{a.breakMinutes} min</dd>
+            </>
+          )}
+          {a.shiftStart && a.shiftEnd && (
+            <>
+              <dt className="opacity-75">Shift</dt>
+              <dd className="font-medium">
+                {formatBreakTime(a.shiftStart)} – {formatBreakTime(a.shiftEnd)}
+              </dd>
+            </>
+          )}
+        </dl>
+      ) : (
+        <p className="mt-1">
+          {a.timeOff ? `Covered by time off: ${a.timeOff}` : "No clock-in and no time off request for this day."}
+          {a.shiftStart && a.shiftEnd && (
+            <span className="block text-xs opacity-75">
+              Scheduled {formatBreakTime(a.shiftStart)} – {formatBreakTime(a.shiftEnd)}
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Month calendar: attendance, holidays, time off, birthdays, anniversaries and important dates */
 export function EmployeeCalendar() {
   const [month, setMonth] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<CalendarEventKind>>(new Set());
+  const [hiddenAttendance, setHiddenAttendance] = useState<Set<AttendanceStatus>>(new Set());
 
   const { data, isLoading, isError } = useQuery<EmployeeCalendarMonth>({
     queryKey: ["employee-calendar", month],
@@ -110,6 +186,22 @@ export function EmployeeCalendar() {
   }
 
   const selectedEvents = selectedDay ? (days[selectedDay] ?? []) : [];
+  /** A day's attendance, unless that colour is switched off in the legend */
+  const attendanceOf = (key: string) => {
+    const a = data?.attendance?.[key];
+    if (!a) return null;
+    return hiddenAttendance.has(a.status) ? null : a;
+  };
+  const selectedAttendance = selectedDay ? attendanceOf(selectedDay) : null;
+
+  function toggleAttendance(status: AttendanceStatus) {
+    setHiddenAttendance((prev) => {
+      const next = new Set(prev);
+      if (next.has(status)) next.delete(status);
+      else next.add(status);
+      return next;
+    });
+  }
 
   return (
     <EmployeeDashboardSection id="calendar" title="Calendar">
@@ -152,6 +244,25 @@ export function EmployeeCalendar() {
 
       {/* Filters double as the legend */}
       <div className="mb-3 flex flex-wrap gap-1.5">
+        {(["on_time", "late", "absent"] as const).map((status) => {
+          const style = ATTENDANCE_STYLE[status];
+          const off = hiddenAttendance.has(status);
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => toggleAttendance(status)}
+              aria-pressed={!off}
+              className={cn(
+                "flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-opacity",
+                off ? "opacity-40" : style.cell
+              )}
+            >
+              <span className={cn("h-2 w-2 rounded-full", style.dot)} />
+              {style.label}
+            </button>
+          );
+        })}
         {(Object.keys(CALENDAR_KIND_STYLE) as CalendarEventKind[]).map((kind) => {
           const style = CALENDAR_KIND_STYLE[kind];
           const off = hidden.has(kind);
@@ -202,18 +313,22 @@ export function EmployeeCalendar() {
                   const isToday = key === today;
                   const isSelected = key === selectedDay;
                   const holiday = events.some((e) => e.kind === "holiday");
+                  const att = attendanceOf(key);
                   return (
                     <button
                       key={key}
                       type="button"
                       onClick={() => setSelected(key)}
-                      aria-label={`${DAY_FORMAT.format(toUtc(key))}${events.length ? `, ${events.length} event${events.length === 1 ? "" : "s"}` : ""}`}
+                      aria-label={`${DAY_FORMAT.format(toUtc(key))}${att ? `, ${ATTENDANCE_STYLE[att.status].label}` : ""}${events.length ? `, ${events.length} event${events.length === 1 ? "" : "s"}` : ""}`}
                       aria-pressed={isSelected}
                       className={cn(
                         "flex min-h-12 flex-col items-center gap-1 rounded-lg border p-1 text-left transition-colors sm:min-h-20 sm:items-stretch sm:p-1.5",
                         dayOff ? "bg-slate-50 text-slate-400" : "bg-white",
                         holiday && "bg-blue-50",
-                        isSelected ? "border-primary ring-2 ring-primary/30" : "border-slate-200 hover:border-slate-300"
+                        att && cn(ATTENDANCE_STYLE[att.status].cell, "text-slate-900"),
+                        isSelected
+                          ? "border-primary ring-2 ring-primary/30"
+                          : !att && "border-slate-200 hover:border-slate-300"
                       )}
                     >
                       <span
@@ -224,6 +339,11 @@ export function EmployeeCalendar() {
                       >
                         {Number(key.slice(8))}
                       </span>
+                      {att && (
+                        <span className="hidden truncate text-center text-[10px] font-semibold tabular-nums leading-4 sm:block">
+                          {cellText(att)}
+                        </span>
+                      )}
                       {/* Phones: dots; wider screens: the first event's name */}
                       {events.length > 0 && (
                         <>
@@ -266,13 +386,18 @@ export function EmployeeCalendar() {
                   {DAY_FORMAT.format(toUtc(selectedDay))}
                   {selectedDay === today && <span className="ml-1.5 text-xs font-normal text-muted-foreground">Today</span>}
                 </p>
+                {selectedAttendance && (
+                  <div className="mb-2">
+                    <AttendanceCard a={selectedAttendance} />
+                  </div>
+                )}
                 {selectedEvents.length ? (
                   <ul className="space-y-1.5">
                     {selectedEvents.map((e, i) => (
                       <EventRow key={i} event={e} />
                     ))}
                   </ul>
-                ) : (
+                ) : selectedAttendance ? null : (
                   <p className="rounded-lg border border-dashed px-3 py-3 text-sm text-muted-foreground">
                     {isDayOff(selectedDay) ? "Not a scheduled work day for you." : "Nothing special on this day."}
                   </p>
