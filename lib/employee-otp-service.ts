@@ -41,6 +41,22 @@ export async function issueOtp(purpose: OtpPurpose, phone: string, ttlMinutes: n
   return code;
 }
 
+/** Whole minutes until another code can be sent (at least 1), for the "too many codes" message */
+export async function minutesUntilNextSend(purpose: OtpPurpose, phone: string): Promise<number> {
+  const windowStart = subMinutes(new Date(), OTP_SEND_WINDOW_MINUTES);
+  const sends = await prisma.employeeOTP.findMany({
+    where: { phone: storageKey(purpose, phone), createdAt: { gte: windowStart } },
+    orderBy: { createdAt: "desc" },
+    take: OTP_MAX_SENDS_PER_WINDOW,
+    select: { createdAt: true },
+  });
+  // The oldest of the last few sends has to drop out of the window first
+  const oldest = sends[sends.length - 1]?.createdAt;
+  if (!oldest) return 1;
+  const freeAt = addMinutes(oldest, OTP_SEND_WINDOW_MINUTES).getTime();
+  return Math.max(1, Math.ceil((freeAt - Date.now()) / 60_000));
+}
+
 export type OtpCheck = "ok" | "invalid" | "expired" | "too_many_attempts";
 
 /** Check a code and use it up */

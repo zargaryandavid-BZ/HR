@@ -2,8 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { apiSuccess, apiError } from "@/lib/api-response";
-import { OTP_SEND_WINDOW_MINUTES } from "@/lib/employee-otp";
-import { checkOtp, issueOtp } from "@/lib/employee-otp-service";
+import { checkOtp, issueOtp, minutesUntilNextSend } from "@/lib/employee-otp-service";
 import { getKioskApprover } from "@/lib/time/kiosk-device";
 import {
   CODE_TOKEN_TTL_SECONDS,
@@ -68,9 +67,10 @@ async function sendCode(employeeNumber: string): Promise<Response> {
 
   const code = await issueOtp("clock", employee.phone, CODE_TTL_MINUTES);
   if (!code) {
+    const wait = await minutesUntilNextSend("clock", employee.phone);
     return apiError(
       "Too many requests",
-      `Too many codes sent. Wait ${OTP_SEND_WINDOW_MINUTES} minutes, or scan the code in your portal.`,
+      `Too many codes sent. Use the last code you got, wait ${wait} ${wait === 1 ? "minute" : "minutes"}, or scan the code in your portal.`,
       429
     );
   }

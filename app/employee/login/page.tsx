@@ -276,7 +276,7 @@ function EmployeeLoginForm() {
               {/* Masked phone confirmation */}
               {selected?.maskedPhone && (
                 <p className="text-sm text-center text-slate-500">
-                  A code will be sent to{" "}
+                  A code will be sent to <span className="font-semibold text-slate-700">{selected.name}</span> at{" "}
                   <span className="font-mono font-medium">{selected.maskedPhone}</span>
                 </p>
               )}

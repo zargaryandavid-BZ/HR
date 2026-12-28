@@ -3,8 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { sendSms } from "@/lib/twilio";
 import { apiSuccess, apiError } from "@/lib/api-response";
-import { OTP_SEND_WINDOW_MINUTES, OTP_TTL_MINUTES } from "@/lib/employee-otp";
-import { issueOtp } from "@/lib/employee-otp-service";
+import { OTP_TTL_MINUTES } from "@/lib/employee-otp";
+import { issueOtp, minutesUntilNextSend } from "@/lib/employee-otp-service";
 import { COMPANY_NAME } from "@/lib/branding";
 import { normalizePhone } from "@/lib/phone";
 
@@ -40,9 +40,10 @@ export async function POST(request: NextRequest) {
 
       const code = await issueOtp("login", phone, OTP_TTL_MINUTES);
       if (!code) {
+        const wait = await minutesUntilNextSend("login", phone);
         return apiError(
           "Too many requests",
-          `Too many codes requested. Please wait ${OTP_SEND_WINDOW_MINUTES} minutes and try again.`,
+          `3 codes were already texted to this number. Use the last one you got (it works for ${OTP_TTL_MINUTES} minutes), or try again in ${wait} ${wait === 1 ? "minute" : "minutes"}.`,
           429
         );
       }
