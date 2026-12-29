@@ -24,17 +24,18 @@ import { cn } from "@/lib/utils";
 import { formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
 import { toCompanyDatetimeLocal, fromCompanyDatetimeLocal, companyDayOfWeek, formatCompanyDate } from "@/lib/time/company-time";
 import { TIME_ENTRIES_LIMIT } from "@/lib/time/day-plan-types";
+import { EmployeePicker, type PickerPerson } from "@/components/timesheet/employee-picker";
 import { TimeEntryEditModal } from "./time-entry-edit-modal";
 import { ClockPhotosButton } from "./clock-photos-dialog";
 import {
   ArrivalNote,
   EntryDetails,
   PlannedBreaks,
-  entryDay,
   isAutoClockedOut,
   isCleanToApprove,
   canApprove,
   entryName,
+  entryDay,
   shiftTime,
   statusBadgeVariant,
   type LiveEmployee,
@@ -91,6 +92,8 @@ export function AdminLiveBoard() {
   const [view, setView] = useState<View>("today");
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("");
+  // Exact people to show on All entries; empty = everyone
+  const [pickedIds, setPickedIds] = useState<Set<string>>(new Set());
   const [weekOffset, setWeekOffset] = useState(0);
   const [panel, setPanel] = useState<{ employeeId: string; day: string } | null>(null);
   const [approving, setApproving] = useState(false);
@@ -208,6 +211,7 @@ export function AdminLiveBoard() {
       params.set("from", customFrom);
       params.set("to", customTo);
     }
+    if (view === "all" && pickedIds.size > 0) params.set("employeeIds", [...pickedIds].join(","));
     if (search.trim()) params.set("search", search.trim());
     if (department) params.set("department", department);
     window.location.href = `/api/admin/time-entries/export?${params.toString()}`;
@@ -335,7 +339,21 @@ export function AdminLiveBoard() {
     name.toLowerCase().includes(search.trim().toLowerCase()) && (!department || dept === department);
 
   // All entries follows the search and department filter too, like the export
-  const shownEntries = entries.filter((e) => matches(entryName(e), e.employee.department?.name ?? null));
+  const shownEntries = entries.filter(
+    (e) =>
+      matches(entryName(e), e.employee.department?.name ?? null) &&
+      (pickedIds.size === 0 || pickedIds.has(e.employee.id))
+  );
+  // Everyone active, plus anyone with entries in the range who has left since
+  const pickerPeople: PickerPerson[] = (() => {
+    const map = new Map(live.map((e) => [e.id, { id: e.id, name: e.name, department: e.department }]));
+    for (const e of entries) {
+      if (!map.has(e.employee.id)) {
+        map.set(e.employee.id, { id: e.employee.id, name: entryName(e), department: e.employee.department?.name ?? null });
+      }
+    }
+    return [...map.values()].sort((a, z) => a.name.localeCompare(z.name));
+  })();
 
   const todayRows = buildTodayRows(live, todayEntries).filter((r) => matches(r.name, r.department));
 
@@ -489,6 +507,7 @@ export function AdminLiveBoard() {
                     <Input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
                   </div>
                 )}
+                <EmployeePicker people={pickerPeople} selected={pickedIds} onChange={setPickedIds} />
               </div>
 
               {entries.length >= TIME_ENTRIES_LIMIT && (
@@ -522,7 +541,10 @@ export function AdminLiveBoard() {
                   )}
                   {!entriesLoading &&
                     shownEntries.map((entry) => (
-                      <tr key={entry.id} className="border-b">
+                      <tr
+                        key={entry.id}
+                        className={`border-b ${entryDay(entry) === today ? "bg-sky-100/80 dark:bg-sky-950/40" : ""}`}
+                      >
                         <td className="px-4 py-2">
                           {entry.employee.firstName} {entry.employee.lastName}
                         </td>

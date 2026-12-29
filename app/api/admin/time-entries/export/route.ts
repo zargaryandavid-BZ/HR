@@ -78,6 +78,8 @@ export async function GET(req: NextRequest) {
     const department = searchParams.get("department")?.trim();
     const employeeFilter: Prisma.EmployeeWhereInput[] = [];
     if (department) employeeFilter.push({ department: { name: department } });
+    const employeeIds = searchParams.get("employeeIds")?.split(",").filter(Boolean) ?? [];
+    if (employeeIds.length > 0) employeeFilter.push({ id: { in: employeeIds.slice(0, 500) } });
     if (search) {
       employeeFilter.push({
         OR: [
