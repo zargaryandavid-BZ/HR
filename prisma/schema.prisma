@@ -930,6 +930,10 @@ model CompanySettings {
   lateThresholdMinutes    Int                   @default(15)
   yearEndRolloverPolicy   YearEndRolloverPolicy @default(CARRY_OVER)
   locationRequirementEnabled Boolean            @default(true)
+  /// Text, then call, employees who miss clock-in, clock-out or lunch (off until an admin turns it on)
+  timeRemindersEnabled    Boolean               @default(false)
+  /// While set, reminders go only to this employee (for testing)
+  timeRemindersTestEmployeeId String?
   updatedById             String?
   updatedBy                 User?                 @relation("UpdatedByUser", fields: [updatedById], references: [id])
   updatedAt               DateTime              @updatedAt

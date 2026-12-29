@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { companySettingsSchema } from "@/lib/validations";
+import { TimeRemindersCard } from "@/components/settings/time-reminders-card";
 import type { z } from "zod";
 
 type SettingsForm = z.infer<typeof companySettingsSchema>;
@@ -163,6 +164,7 @@ export default function CompanySettingsPage() {
           </form>
         </CardContent>
       </Card>
+      <TimeRemindersCard settings={settings} />
     </div>
   );
 }

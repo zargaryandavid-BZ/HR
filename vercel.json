@@ -3,6 +3,7 @@
   "regions": ["pdx1"],
   "crons": [
     { "path": "/api/cron/missed-clockouts", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/time-reminders", "schedule": "* * * * *" },
     { "path": "/api/cron/year-end-rollover", "schedule": "0 23 31 12 *" }
   ]
 }
