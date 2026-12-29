@@ -94,4 +94,5 @@ export const employeeListSelect = {
   positionId: true,
   departmentId: true,
   department: { select: { id: true, name: true } },
+  timeRemindersEnabled: true,
 } satisfies Prisma.EmployeeSelect;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDownAZ, ArrowDownZA, Plus, Search } from "lucide-react";
+import { ArrowDownAZ, ArrowDownZA, BellRing, Plus, Search } from "lucide-react";
 import { PageHeader, DataTable, EmptyState } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,8 @@ type Employee = {
   identityDocumentExpiring: boolean;
   department: { id: string; name: string } | null;
   startDate: string | null;
+  timeRemindersEnabled?: boolean;
+  hasPhone?: boolean;
 };
 
 function formatStartDate(startDate: string | null): string {
@@ -111,6 +113,39 @@ export default function EmployeesPage() {
   const pagination = data?.pagination;
   const summary = data?.summary;
   const hasActiveFilters = Boolean(search || departmentId || status);
+
+  // Clock reminder texts and calls, per person
+  const reminderMutation = useMutation({
+    mutationFn: async ({ emp, enabled }: { emp: Employee; enabled: boolean }) => {
+      const res = await fetch(`/api/employees/${emp.id}/time-reminders`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.message ?? "Could not change reminders");
+    },
+    onMutate: async ({ emp, enabled }) => {
+      // Flip the switch right away; put it back if saving fails
+      const key = ["employees", search, departmentId, status, nameSort, page];
+      const previous = queryClient.getQueryData(key);
+      queryClient.setQueryData(key, (old: typeof data) =>
+        old
+          ? { ...old, employees: old.employees.map((e) => (e.id === emp.id ? { ...e, timeRemindersEnabled: enabled } : e)) }
+          : old
+      );
+      return { key, previous };
+    },
+    onSuccess: (_d, { emp, enabled }) => {
+      const name = formatEmployeeName(emp.firstName, emp.lastName, emp.preferredName);
+      toast.success(`Text & call reminders ${enabled ? "on" : "off"} for ${name}`);
+    },
+    onError: (err: Error, _v, ctx) => {
+      if (ctx) queryClient.setQueryData(ctx.key, ctx.previous);
+      toast.error(err.message);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["employees"] }),
+  });
 
   const statusMutation = useMutation({
     mutationFn: async (emp: Employee) => {
@@ -221,7 +256,7 @@ export default function EmployeesPage() {
         <DataTable>
           <thead>
             <tr className="border-b bg-muted/50">
-              {["ID", "Name", "Department", "Job Title", "Job starting date", "Schedule", "Missing Signed", "Status", "Actions"].map((h) => (
+              {["ID", "Name", "Department", "Job Title", "Job starting date", "Schedule", "Missing Signed", "Reminders", "Status", "Actions"].map((h) => (
                 <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">
                   {h}
                 </th>
@@ -230,7 +265,7 @@ export default function EmployeesPage() {
           </thead>
           <tbody>
             {Array.from({ length: 5 }).map((_, i) => (
-              <TableRowSkeleton key={i} columns={8} />
+              <TableRowSkeleton key={i} columns={10} />
             ))}
           </tbody>
         </DataTable>
@@ -305,6 +340,14 @@ export default function EmployeesPage() {
                 </th>
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground">Schedule</th>
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground">Missing Signed</th>
+                <th
+                  className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap"
+                  title="Text, then call, when they miss clock-in, clock-out or lunch"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <BellRing className="size-3.5" /> Text &amp; call
+                  </span>
+                </th>
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground">Status</th>
                 <th className="px-4 py-3 text-left font-medium text-muted-foreground">Actions</th>
               </tr>
@@ -344,6 +387,20 @@ export default function EmployeesPage() {
                       <Badge variant="destructive">{emp.missingSignedDocuments} pending</Badge>
                     ) : (
                       <span className="text-sm text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {emp.hasPhone === false ? (
+                      <span className="text-xs text-muted-foreground" title="Add a phone number to use reminders">
+                        No phone
+                      </span>
+                    ) : (
+                      <Switch
+                        checked={!!emp.timeRemindersEnabled}
+                        onCheckedChange={(enabled) => reminderMutation.mutate({ emp, enabled })}
+                        disabled={!canChangeStatus || (reminderMutation.isPending && reminderMutation.variables?.emp.id === emp.id)}
+                        aria-label={`Text and call reminders for ${formatEmployeeName(emp.firstName, emp.lastName, emp.preferredName)}`}
+                      />
                     )}
                   </td>
                   <td className="px-4 py-3">

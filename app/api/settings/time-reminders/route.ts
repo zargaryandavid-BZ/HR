@@ -7,10 +7,10 @@ import { TIME_REMINDER_EVENT } from "@/lib/time/reminders";
 export async function GET() {
   try {
     await requireRole(["HR_ADMIN", "SUPER_ADMIN"]);
-    // Who can be picked as the test person (only whether they have a number, never the number)
+    // Who has reminders switched on (Employees page)
     const people = await prisma.employee.findMany({
-      where: { status: "ACTIVE" },
-      select: { id: true, firstName: true, lastName: true, phone: true },
+      where: { status: "ACTIVE", timeRemindersEnabled: true },
+      select: { id: true, firstName: true, lastName: true },
       orderBy: { firstName: "asc" },
     });
     const rows = await prisma.notification.findMany({
@@ -27,7 +27,7 @@ export async function GET() {
     });
     return Response.json(
       apiSuccess({
-        people: people.map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, hasPhone: !!p.phone })),
+        people: people.map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}` })),
         recent: rows.map((r) => {
           const c = (r.contentSnapshot ?? {}) as { case?: string; stage?: string; message?: string };
           return {

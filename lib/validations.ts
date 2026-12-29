@@ -423,7 +423,6 @@ export const companySettingsSchema = z.object({
   yearEndRolloverPolicy: z.enum(["CARRY_OVER", "EXPIRE", "CASH_OUT"]),
   locationRequirementEnabled: z.boolean(),
   timeRemindersEnabled: z.boolean().optional(),
-  timeRemindersTestEmployeeId: z.string().min(1).nullable().optional(),
 });
 
 export const companySettingsPatchSchema = companySettingsSchema.partial();

@@ -79,7 +79,7 @@ async function peopleOffToday(today: string, employeeIds: string[]): Promise<{ o
 export async function findDueReminders(
   now = new Date(),
   /** For dry runs; normally read from Company Settings */
-  override?: { timeRemindersEnabled: boolean; timeRemindersTestEmployeeId: string | null }
+  override?: { timeRemindersEnabled: boolean }
 ): Promise<Due[]> {
   const settings = override ?? (await prisma.companySettings.findUnique({ where: { id: "default" } }));
   if (!settings?.timeRemindersEnabled) return [];
@@ -93,7 +93,7 @@ export async function findDueReminders(
     where: {
       status: "ACTIVE",
       phone: { not: null },
-      ...(settings.timeRemindersTestEmployeeId ? { id: settings.timeRemindersTestEmployeeId } : {}),
+      timeRemindersEnabled: true, // switched on for this person on the Employees page
     },
     select: {
       id: true,

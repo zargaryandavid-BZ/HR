@@ -2,14 +2,15 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import Link from "next/link";
 import { MessageSquare, Phone } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { formatCompanyDate, formatCompanyTime } from "@/lib/time/company-time";
 
-type Settings = { timeRemindersEnabled?: boolean; timeRemindersTestEmployeeId?: string | null };
-type Person = { id: string; name: string; hasPhone: boolean };
+type Settings = { timeRemindersEnabled?: boolean };
+type Person = { id: string; name: string };
 type Reminder = {
   id: string;
   name: string;
@@ -62,7 +63,6 @@ export function TimeRemindersCard({ settings }: { settings: Settings | undefined
   });
 
   const enabled = settings?.timeRemindersEnabled ?? false;
-  const testId = settings?.timeRemindersTestEmployeeId ?? "";
 
   return (
     <Card className="mt-6">
@@ -80,7 +80,9 @@ export function TimeRemindersCard({ settings }: { settings: Settings | undefined
         <div className="flex items-center justify-between rounded-md border p-3">
           <div className="space-y-0.5">
             <Label htmlFor="time-reminders-toggle">Send clock reminders</Label>
-            <p className="text-xs text-muted-foreground">Uses each employee&apos;s phone number on file.</p>
+            <p className="text-xs text-muted-foreground">
+              Main switch for everyone. Off: nobody gets texts or calls.
+            </p>
           </div>
           <Switch
             id="time-reminders-toggle"
@@ -91,24 +93,18 @@ export function TimeRemindersCard({ settings }: { settings: Settings | undefined
         </div>
 
         <div className="space-y-1 rounded-md border p-3">
-          <Label htmlFor="time-reminders-test">Only send to (testing)</Label>
-          <select
-            id="time-reminders-test"
-            className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-            value={testId}
-            disabled={save.isPending}
-            onChange={(e) => save.mutate({ timeRemindersTestEmployeeId: e.target.value || null })}
-          >
-            <option value="">Everyone</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id} disabled={!p.hasPhone}>
-                {p.name}
-                {p.hasPhone ? "" : " (no phone number)"}
-              </option>
-            ))}
-          </select>
+          <p className="text-sm font-medium">Who gets them</p>
+          <p className="text-sm">
+            {people.length === 0
+              ? "Nobody yet."
+              : `${people.length} ${people.length === 1 ? "person" : "people"}: ${people.map((p) => p.name).join(", ")}`}
+          </p>
           <p className="text-xs text-muted-foreground">
-            Pick one person to try it out first. Set back to &quot;Everyone&quot; when you&apos;re happy.
+            Turn reminders on or off for each person with the &quot;Text &amp; call&quot; switch on the{" "}
+            <Link href="/admin/employees" className="text-primary underline">
+              Employees
+            </Link>{" "}
+            page.
           </p>
         </div>
 

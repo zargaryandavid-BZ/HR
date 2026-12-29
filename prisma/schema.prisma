@@ -245,6 +245,8 @@ model Employee {
   firstName               String
   lastName                String
   preferredName           String?
+  /// Gets clock reminder texts and calls (when reminders are on in Company Settings)
+  timeRemindersEnabled    Boolean        @default(false)
   personalEmail           String?
   workEmail               String?        @unique
   phone                   String?        @unique

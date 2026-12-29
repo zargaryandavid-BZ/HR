@@ -70,6 +70,15 @@ export async function GET(request: NextRequest) {
       select: employeeListSelect,
     });
     const employeesById = new Map(pageEmployees.map((e) => [e.id, e]));
+    // Whether each person has a phone number for reminders (never the number itself)
+    const withPhone = new Set(
+      (
+        await prisma.employee.findMany({
+          where: { id: { in: pageIds }, phone: { not: null } },
+          select: { id: true },
+        })
+      ).map((e) => e.id)
+    );
     const employees = pageIds.flatMap((id) => employeesById.get(id) ?? []);
 
     // #region agent log
@@ -86,6 +95,7 @@ export async function GET(request: NextRequest) {
         ...employee,
         missingSignedDocuments: missingSignedCounts.get(employee.id) ?? 0,
         identityDocumentExpiring: expiringDocEmployeeIds.has(employee.id),
+        hasPhone: withPhone.has(employee.id),
       })
     );
 
