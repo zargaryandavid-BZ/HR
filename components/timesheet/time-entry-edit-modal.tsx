@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toCompanyDatetimeLocal, fromCompanyDatetimeLocal } from "@/lib/time/company-time";
 import {
   Dialog,
   DialogContent,
@@ -46,15 +47,14 @@ type Props = {
 };
 
 function toDatetimeLocal(value: string): string {
-  const d = new Date(value);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
+  return toCompanyDatetimeLocal(new Date(value));
 }
 
+/** A datetime box value read as company (Pacific) time */
 function fromDatetimeLocal(value: string): string {
-  return new Date(value).toISOString();
+  const d = fromCompanyDatetimeLocal(value);
+  if (!d) throw new Error("Invalid date");
+  return d.toISOString();
 }
 
 function initBreaks(existing: ExistingBreak[]): BreakRow[] {

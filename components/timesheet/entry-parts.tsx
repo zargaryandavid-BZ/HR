@@ -29,6 +29,8 @@ export type LiveEmployee = {
   shiftEnd?: string | null;
   /** Approved time off covering today, e.g. "PTO" */
   onLeave?: string | null;
+  /** "yyyy-MM-dd" of an earlier day's shift that was never clocked out */
+  openShiftFrom?: string | null;
 };
 
 export type TimeEntryRow = {

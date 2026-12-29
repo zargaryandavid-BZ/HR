@@ -51,6 +51,10 @@ export function buildTodayRows(live: LiveEmployee[], entries: TimeEntryRow[], no
   return live.map((emp) => {
     const own = (byEmployee.get(emp.id) ?? []).sort((a, z) => a.clockIn.localeCompare(z.clockIn));
     const issues = own.flatMap((e) => entryIssues(e));
+    if (emp.openShiftFrom) {
+      const day = new Date(`${emp.openShiftFrom}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      issues.unshift(`No clock-out on ${day}`);
+    }
     const start = emp.shiftStart ? timeToMinutes(emp.shiftStart) : null;
     const end = emp.shiftEnd ? timeToMinutes(emp.shiftEnd) : null;
     const paidHours = own.reduce((sum, e) => sum + (e.hoursWorked ?? 0), 0);

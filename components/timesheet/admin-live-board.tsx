@@ -22,7 +22,8 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { formatHoursAsHm, formatMinutesAsHm } from "@/lib/time/hours-worked";
-import { companyDayOfWeek, formatCompanyDate } from "@/lib/time/company-time";
+import { toCompanyDatetimeLocal, fromCompanyDatetimeLocal, companyDayOfWeek, formatCompanyDate } from "@/lib/time/company-time";
+import { TIME_ENTRIES_LIMIT } from "@/lib/time/day-plan-types";
 import { TimeEntryEditModal } from "./time-entry-edit-modal";
 import { ClockPhotosButton } from "./clock-photos-dialog";
 import {
@@ -33,6 +34,7 @@ import {
   isAutoClockedOut,
   isCleanToApprove,
   canApprove,
+  entryName,
   shiftTime,
   statusBadgeVariant,
   type LiveEmployee,
@@ -68,22 +70,20 @@ type AddBreakRow = {
 };
 
 function toDatetimeLocal(value: string): string {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
+  return toCompanyDatetimeLocal(new Date(value));
 }
 
 function addMinutesToDatetimeLocal(value: string, minutes: number): string {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  d.setMinutes(d.getMinutes() + minutes);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
+  const d = fromCompanyDatetimeLocal(value);
+  if (!d) return value;
+  return toCompanyDatetimeLocal(new Date(d.getTime() + minutes * 60_000));
+}
+
+/** A datetime box value read as company (Pacific) time */
+function localToIso(value: string): string {
+  const d = fromCompanyDatetimeLocal(value);
+  if (!d) throw new Error("Invalid date");
+  return d.toISOString();
 }
 
 export function AdminLiveBoard() {
@@ -208,6 +208,8 @@ export function AdminLiveBoard() {
       params.set("from", customFrom);
       params.set("to", customTo);
     }
+    if (search.trim()) params.set("search", search.trim());
+    if (department) params.set("department", department);
     window.location.href = `/api/admin/time-entries/export?${params.toString()}`;
   }
 
@@ -304,12 +306,12 @@ export function AdminLiveBoard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         employeeId: addEmployeeId,
-        clockIn: new Date(addClockIn).toISOString(),
-        clockOut: addClockOut ? new Date(addClockOut).toISOString() : undefined,
+        clockIn: localToIso(addClockIn),
+        clockOut: addClockOut ? localToIso(addClockOut) : undefined,
         breaks: addBreakRows.map((row) => ({
           breakType: row.breakType,
-          startedAt: new Date(row.startedAt).toISOString(),
-          endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
+          startedAt: localToIso(row.startedAt),
+          endedAt: row.endedAt ? localToIso(row.endedAt) : null,
         })),
         reason: addReason.trim(),
       }),
@@ -331,6 +333,9 @@ export function AdminLiveBoard() {
   );
   const matches = (name: string, dept: string | null) =>
     name.toLowerCase().includes(search.trim().toLowerCase()) && (!department || dept === department);
+
+  // All entries follows the search and department filter too, like the export
+  const shownEntries = entries.filter((e) => matches(entryName(e), e.employee.department?.name ?? null));
 
   const todayRows = buildTodayRows(live, todayEntries).filter((r) => matches(r.name, r.department));
 
@@ -486,6 +491,13 @@ export function AdminLiveBoard() {
                 )}
               </div>
 
+              {entries.length >= TIME_ENTRIES_LIMIT && (
+                <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  Showing only the newest {TIME_ENTRIES_LIMIT.toLocaleString()} entries. Pick a shorter date range to see
+                  older ones. Export CSV still includes the whole range.
+                </p>
+              )}
+
               <DataTable>
                 <thead>
                   <tr className="border-b bg-muted/50 text-left">
@@ -509,7 +521,7 @@ export function AdminLiveBoard() {
                     </tr>
                   )}
                   {!entriesLoading &&
-                    entries.map((entry) => (
+                    shownEntries.map((entry) => (
                       <tr key={entry.id} className="border-b">
                         <td className="px-4 py-2">
                           {entry.employee.firstName} {entry.employee.lastName}
@@ -608,7 +620,7 @@ export function AdminLiveBoard() {
                         </td>
                       </tr>
                     ))}
-                  {!entriesLoading && entries.length === 0 && (
+                  {!entriesLoading && shownEntries.length === 0 && (
                     <tr>
                       <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                         No entries for this period

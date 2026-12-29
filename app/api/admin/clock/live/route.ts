@@ -23,8 +23,10 @@ export async function GET() {
         department: { select: { name: true } },
         position: { select: { name: true } },
         ...DAY_PLAN_SELECT,
+        // Latest shift with no clock-out, whatever its status (a flagged one is still open)
         timeEntries: {
-          where: { clockOut: null, status: { in: ["IN_PROGRESS", "ON_BREAK"] } },
+          where: { clockOut: null },
+          orderBy: { clockIn: "desc" },
           take: 1,
           include: { breaks: { where: { endedAt: null } } },
         },
@@ -48,7 +50,11 @@ export async function GET() {
     const onLeave = new Map(leave.map((l) => [l.employeeId, l.leaveType.name]));
 
     const live = employees.map((emp) => {
-      const entry = emp.timeEntries[0] ?? null;
+      const open = emp.timeEntries[0] ?? null;
+      // A shift started on an earlier day and never closed is not "working now": it needs a clock-out
+      const openDay = open ? formatCompanyDate(open.clockIn) : null;
+      const isStale = !!open && openDay! < today;
+      const entry = open && !isStale && (open.status === "IN_PROGRESS" || open.status === "ON_BREAK") ? open : null;
       const openBreak = entry?.breaks[0] ?? null;
       // Today's scheduled shift, so the board can say who has not arrived yet
       const plan = getDayPlan(emp, null);
@@ -69,6 +75,7 @@ export async function GET() {
         shiftStart: plan?.shiftStart ?? null,
         shiftEnd: plan?.shiftEnd ?? null,
         onLeave: onLeave.get(emp.id) ?? null,
+        openShiftFrom: isStale ? openDay : null,
       };
     });
 

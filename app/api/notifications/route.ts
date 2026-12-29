@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { employeeScopeFor } from "@/lib/manager-scope";
 import { Role } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -91,10 +92,9 @@ export async function GET(request: NextRequest) {
     }
 
     if (APPROVER_ROLES.includes(session.role)) {
-      const deptFilter =
-        session.role === "MANAGER" && session.employee?.departmentId
-          ? { employee: { departmentId: session.employee.departmentId } }
-          : {};
+      // Managers see only their own team; one with no team sees none (fails closed)
+      const scope = employeeScopeFor(session);
+      const deptFilter = scope ? { employee: scope } : {};
 
       const leaveHref =
         session.role === "MANAGER" ? "/manager/leave-approvals" : "/admin/leave";

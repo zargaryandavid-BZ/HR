@@ -140,3 +140,17 @@ export function formatCompanyDate(date: Date): string {
 export function formatCompanyTime(date: Date): string {
   return timeFormatter.format(date);
 }
+
+/** "yyyy-MM-ddTHH:mm" for a datetime-local input, showing the company wall clock (not the viewer's) */
+export function toCompanyDatetimeLocal(date: Date): string {
+  if (Number.isNaN(date.getTime())) return "";
+  const p = zonedParts(date);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/** The instant a datetime-local value ("yyyy-MM-ddTHH:mm") means on the company wall clock; null if malformed */
+export function fromCompanyDatetimeLocal(value: string): Date | null {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(value);
+  return m ? companyDateTime(m[1], m[2]) : null;
+}

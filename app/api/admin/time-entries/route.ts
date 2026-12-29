@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { calculatePaidHours } from "@/lib/time/hours-worked";
 import { requireRole } from "@/lib/auth";
 import { DAY_PLAN_SELECT, getDayPlan } from "@/lib/time/day-plan";
+import { TIME_ENTRIES_LIMIT } from "@/lib/time/day-plan-types";
 import { formatCompanyDate } from "@/lib/time/company-time";
 import { employeeScopeFor } from "@/lib/manager-scope";
 import { apiSuccess, apiError, apiAuthErrorResponse } from "@/lib/api-response";
@@ -90,8 +91,8 @@ export async function GET(req: NextRequest) {
         },
       },
       orderBy: { clockIn: "desc" },
-      // A week of 50+ people is several hundred entries
-      take: 2000,
+      // A week of 50+ people is several hundred entries; the screen says when this cuts a range short
+      take: TIME_ENTRIES_LIMIT,
     });
 
     // Only the first clock-in of someone's day can be late; coming back after a gap is not

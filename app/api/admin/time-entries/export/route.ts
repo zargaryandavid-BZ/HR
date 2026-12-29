@@ -34,8 +34,10 @@ type EntryWithRelations = Prisma.TimeEntryGetPayload<{
 
 function escapeCsv(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "";
-  const str = String(value);
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+  let str = String(value);
+  // Text starting with = + - @ (or tab/CR) would run as a formula in Excel; numbers are fine
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+  if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -71,8 +73,31 @@ export async function GET(req: NextRequest) {
       end = endOfCompanyWeek(now, 1);
     }
 
+    // Same search and department filter as the screen
+    const search = searchParams.get("search")?.trim();
+    const department = searchParams.get("department")?.trim();
+    const employeeFilter: Prisma.EmployeeWhereInput[] = [];
+    if (department) employeeFilter.push({ department: { name: department } });
+    if (search) {
+      employeeFilter.push({
+        OR: [
+          { firstName: { contains: search, mode: "insensitive" } },
+          { lastName: { contains: search, mode: "insensitive" } },
+          ...(search.includes(" ")
+            ? [{ AND: [
+                { firstName: { contains: search.split(/\s+/)[0], mode: "insensitive" as const } },
+                { lastName: { contains: search.split(/\s+/).slice(1).join(" "), mode: "insensitive" as const } },
+              ] }]
+            : []),
+        ],
+      });
+    }
+
     const entries = await prisma.timeEntry.findMany({
-      where: { clockIn: { gte: start, lte: end } },
+      where: {
+        clockIn: { gte: start, lte: end },
+        ...(employeeFilter.length > 0 && { employee: { AND: employeeFilter } }),
+      },
       include: {
         employee: {
           select: {
@@ -127,9 +152,7 @@ export async function GET(req: NextRequest) {
       const estimatedPay =
         emp.payType === "HOURLY" && hours != null && payRate != null
           ? (hours * payRate).toFixed(2)
-          : emp.payType === "SALARY" && payRate != null
-          ? (payRate / 26).toFixed(2)   // bi-weekly salary equivalent
-          : "";
+          : ""; // Salaried pay isn't per shift, so it isn't estimated per row
 
       lines.push(row([
         name,
@@ -167,6 +190,8 @@ export async function GET(req: NextRequest) {
 
     const label = range === "custom" && from && to
       ? `${from}_to_${to}`
+      : range === "today"
+      ? formatCompanyDate(now)
       : range === "month"
       ? formatCompanyDate(now).slice(0, 7)
       : `week-of-${formatCompanyDate(start)}`;

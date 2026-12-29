@@ -36,3 +36,6 @@ export type DaySummary = {
   /** Unpaid */
   mealMinutes: number;
 };
+
+/** Most time entries one list request returns (newest first); longer ranges are cut off with a notice */
+export const TIME_ENTRIES_LIMIT = 5000;
